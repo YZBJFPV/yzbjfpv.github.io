@@ -1,0 +1,2442 @@
+<!doctype html>
+<html lang="zh-CN" data-theme="light">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="light dark">
+  <meta name="theme-color" content="#edf2f8">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data:; base-uri 'none'; form-action 'none'">
+  <link rel="icon" href="data:,">
+  <title>模拟/HDZ/大疆图传同时飞行-干扰模拟</title>
+  <script>
+    try {
+      const selected = localStorage.getItem("fpv-imd3.theme");
+      document.documentElement.dataset.theme = selected === "light" || selected === "dark"
+        ? selected : matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light";
+    } catch {
+      if (window.matchMedia && matchMedia("(prefers-color-scheme: dark)").matches) document.documentElement.dataset.theme = "dark";
+    }
+  </script>
+  <style>
+:root {
+  color-scheme: light;
+  --bg: #edf2f8;
+  --card: #fff;
+  --layer: #f5f8fc;
+  --layer-strong: #eef3f9;
+  --paper-rgb: 255, 255, 255;
+  --ink: #122239;
+  --muted: #496078;
+  --subtle: #5d7188;
+  --line: #dce5ef;
+  --line-strong: #c7d6e6;
+  --head: rgba(250, 252, 255, .86);
+  --shade: 0 1px 2px rgba(21, 50, 87, .04), 0 12px 32px rgba(25, 53, 87, .035);
+  --danger: #a92e47;
+  --caution: #966016;
+  --healthy: #197357;
+  --accent: #236da2;
+  --accent-raw: #38bdf8;
+  --trace-low: #137e62;
+  --trace-mid: #aa6808;
+  --trace-high: #c13653;
+  --im3: #b92c55;
+  --im5: #6742b3;
+  --im7: #9b6009;
+  --plot: #f5f8fc;
+  --grid: #dce6f1;
+  --axis: #637b94;
+  --plot-ink: #17314e;
+  --mono: "Cascadia Mono", Consolas, "Liberation Mono", monospace;
+  --sans: "Segoe UI", "Microsoft YaHei UI", "Yu Gothic UI", "Malgun Gothic", system-ui, sans-serif;
+}
+
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  --bg: #101827;
+  --card: #172235;
+  --layer: #1b293e;
+  --layer-strong: #22334b;
+  --paper-rgb: 26, 38, 56;
+  --ink: #eaf1fa;
+  --muted: #b1c2d8;
+  --subtle: #a0b2c9;
+  --line: #2b3c54;
+  --line-strong: #415771;
+  --head: rgba(19, 29, 45, .88);
+  --shade: 0 1px 2px rgba(2, 7, 16, .25), 0 12px 32px rgba(2, 7, 16, .12);
+  --danger: #ff91a4;
+  --caution: #ffd08e;
+  --healthy: #72dbb6;
+  --accent: #7dd3fc;
+  --trace-low: #53dca5;
+  --trace-mid: #ffcb72;
+  --trace-high: #ff7894;
+  --im3: #ff8ba7;
+  --im5: #c5a6ff;
+  --im7: #ffd083;
+  --plot: #111d30;
+  --grid: #293c55;
+  --axis: #9bb2cc;
+  --plot-ink: #e6f0fa;
+}
+
+*, *::before, *::after { box-sizing: border-box; }
+[hidden] { display: none !important; }
+html { scroll-padding-top: 16px; }
+body {
+  margin: 0;
+  background: radial-gradient(ellipse at 19% 3%, color-mix(in srgb, var(--accent-raw) 8%, transparent), transparent 33rem), var(--bg);
+  color: var(--ink);
+  font: 14px/1.5 var(--sans);
+}
+a { color: var(--accent); text-underline-offset: .22em; }
+button, input { font: inherit; }
+button { cursor: pointer; color: inherit; }
+button:disabled { cursor: default; opacity: .6; }
+button, a, input, summary { -webkit-tap-highlight-color: transparent; }
+button:focus-visible, a:focus-visible, input:focus-visible, summary:focus-visible, [tabindex]:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 3px;
+}
+h1, h2, h3, p { margin: 0; }
+h2 { font-size: 19px; line-height: 1.25; letter-spacing: -.025em; }
+h3 { font-size: 14px; line-height: 1.4; }
+[lang="en"] h1 { letter-spacing: -.045em; }
+output, .metric-value, .channel-unit, .spectrum-range, .data, code { font-family: var(--mono); font-variant-numeric: tabular-nums; }
+.frame { width: min(1500px, calc(100% - 64px)); margin-inline: auto; }
+.topbar { background: var(--head); border-bottom: 1px solid var(--line); position: relative; z-index: 5; }
+.topbar-inner { min-height: 62px; display: flex; align-items: center; gap: 24px; }
+.brand {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  color: var(--ink);
+  text-decoration: none;
+  font-weight: 700;
+  white-space: nowrap;
+}
+.signal-logo {
+  flex: none;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+  width: 34px;
+  height: 34px;
+  border-radius: 10px;
+  background: var(--accent);
+  color: var(--card);
+}
+[data-theme="dark"] .signal-logo { color: #132138; }
+.signal-logo i { width: 2px; height: 7px; border-radius: 2px; background: currentColor; }
+.signal-logo i:nth-child(2), .signal-logo i:nth-child(4) { height: 13px; }
+.signal-logo i:nth-child(3) { height: 20px; }
+.jump-links { display: flex; align-items: center; gap: 17px; margin-left: 8px; }
+.jump-links a { color: var(--muted); font-size: 13px; font-weight: 550; text-decoration: none; white-space: nowrap; }
+.jump-links a:hover, .quiet-link:hover, .footer a:hover { text-decoration: underline; text-underline-offset: .22em; }
+.preferences { margin-left: auto; display: flex; gap: 7px; align-items: center; }
+.picker { position: relative; }
+.picker-trigger, .btn {
+  display: inline-flex;
+  justify-content: center;
+  align-items: center;
+  gap: 7px;
+  padding: 7px 11px;
+  min-height: 35px;
+  border: 1px solid var(--line-strong);
+  border-radius: 9px;
+  background: var(--card);
+  color: var(--ink);
+  font-size: 12px;
+  font-weight: 650;
+  line-height: 1.3;
+}
+.picker-trigger { background: rgba(var(--paper-rgb), .56); white-space: nowrap; }
+.btn:hover, .picker-trigger:hover, .picker-trigger[aria-expanded="true"] {
+  border-color: color-mix(in srgb, var(--accent) 50%, var(--line));
+  background: color-mix(in srgb, var(--accent) 6%, var(--card));
+}
+.picker-menu {
+  position: absolute;
+  z-index: 1;
+  inset: calc(100% + 8px) 0 auto auto;
+  display: grid;
+  gap: 2px;
+  min-width: max(145px, 100%);
+  padding: 5px;
+  border: 1px solid var(--line-strong);
+  border-radius: 12px;
+  background: rgba(var(--paper-rgb), .92);
+  backdrop-filter: blur(14px);
+  box-shadow: 0 12px 35px rgba(11, 26, 48, .14);
+}
+.picker-menu button {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  text-align: left;
+  min-height: 34px;
+  padding: 5px 9px;
+  border: 0;
+  border-radius: 7px;
+  background: transparent;
+  color: var(--ink);
+  font-size: 13px;
+  white-space: nowrap;
+}
+.picker-menu button:hover, .picker-menu button[aria-pressed="true"] {
+  background: color-mix(in srgb, var(--accent) 12%, transparent);
+  color: var(--accent);
+}
+.picker-menu button[aria-pressed="true"]::after { content: "✓"; margin-left: auto; }
+.language-icon { font-size: 12px; font-weight: 800; color: var(--accent); }
+.theme-icon { font-size: 17px; line-height: 1; color: var(--accent); }
+.chevron { width: 6px; height: 6px; margin: -3px 2px 0; border: solid var(--subtle); border-width: 0 1.5px 1.5px 0; transform: rotate(45deg); }
+.swatch { width: 11px; height: 11px; border: 1px solid color-mix(in srgb, var(--ink) 28%, transparent); background: var(--swatch, var(--accent-raw)); border-radius: 50%; flex: none; }
+
+.main { padding-top: 34px; }
+.intro { display: flex; align-items: end; justify-content: space-between; gap: 20px; margin-bottom: 23px; }
+.title-line { display: flex; align-items: center; gap: 13px; }
+.title-dot {
+  --severity: var(--trace-low);
+  flex: none;
+  width: 12px;
+  height: 12px;
+  border-radius: 50%;
+  background: var(--severity);
+  box-shadow: 0 0 0 5px color-mix(in srgb, var(--severity) 12%, transparent);
+}
+h1 { font-size: clamp(25px, 3vw, 44px); letter-spacing: -.055em; font-weight: 730; line-height: 1.2; overflow-wrap: anywhere; }
+.intro p { margin: 8px 0 0 25px; color: var(--muted); font-size: 14px; }
+.reset { min-height: 38px; flex: none; padding-inline: 12px; }
+.reset-icon { font-size: 19px; line-height: .9; color: var(--accent); }
+.summary {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  background: var(--card);
+  box-shadow: var(--shade);
+  overflow: hidden;
+  margin-bottom: 18px;
+}
+.metric { padding: 11px 19px 12px; }
+.metric + .metric { border-left: 1px solid var(--line); }
+.metric-label { display: block; font-size: 12px; font-weight: 630; color: var(--muted); }
+.metric-value { display: flex; align-items: baseline; gap: 7px; margin-top: 1px; line-height: 1.17; }
+.metric-value output { font-size: 27px; font-weight: 650; letter-spacing: -.05em; }
+.metric-unit { font: 11px/1.2 var(--sans); color: var(--subtle); }
+.risk-meter { align-self: center; margin-left: 5px; width: clamp(32px, 6vw, 86px); height: 5px; background: var(--layer-strong); border-radius: 8px; overflow: hidden; }
+.risk-meter i { display: block; width: 0; height: 100%; border-radius: inherit; background: var(--trace-low); }
+
+.workspace { display: grid; grid-template-columns: minmax(0, 1.63fr) minmax(445px, 1fr); align-items: start; gap: 17px; }
+.work-column, .control-column { display: grid; gap: 16px; min-width: 0; }
+.card {
+  min-width: 0;
+  padding: 17px 18px;
+  border: 1px solid var(--line);
+  border-radius: 15px;
+  background: var(--card);
+  box-shadow: var(--shade);
+}
+.card-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 12px; }
+.card-head p { color: var(--subtle); margin-top: 4px; font-size: 12px; }
+.spectrum-range { letter-spacing: -.018em; }
+.orders { display: flex; align-items: center; gap: 5px; flex: none; }
+.order {
+  min-height: 31px;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 4px 8px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--layer);
+  font: 650 11px/1 var(--mono);
+}
+.order i { width: 13px; border-top: 2px dashed var(--order-color); }
+.order.im3 { --order-color: var(--im3); }
+.order.im5 { --order-color: var(--im5); }
+.order.im7 { --order-color: var(--im7); }
+.order[aria-pressed="false"] { color: var(--subtle); background: var(--card); }
+.order[aria-pressed="false"] i { opacity: .42; }
+.order:hover { border-color: var(--order-color); }
+.chart-wrap {
+  position: relative;
+  height: clamp(268px, 31vw, 355px);
+  overflow: hidden;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: var(--plot);
+}
+#chart { display: block; width: 100%; height: 100%; cursor: crosshair; }
+#chart.can-focus { cursor: pointer; }
+.focus-tag {
+  position: absolute;
+  z-index: 1;
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  top: 6px;
+  left: 41px;
+  max-width: calc(100% - 51px);
+  padding: 1px 4px 1px 8px;
+  border: 1px solid var(--line-strong);
+  border-radius: 6px;
+  background: var(--card);
+  color: var(--accent);
+  font-size: 11px;
+  font-weight: 650;
+}
+.focus-tag button, .report-focus button {
+  background: transparent;
+  border: 0;
+  border-radius: 4px;
+  color: inherit;
+  font-size: 17px;
+  line-height: 1;
+  min-width: 24px;
+  min-height: 24px;
+}
+.focus-tag button:hover, .report-focus button:hover { background: var(--layer-strong); }
+.chart-caption {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  color: var(--muted);
+  font-size: 11px;
+  margin: 8px 0 12px;
+}
+.risk-key { display: flex; align-items: center; gap: 5px; flex: none; }
+.risk-key i { width: 54px; height: 4px; border-radius: 5px; background: linear-gradient(90deg, var(--trace-low), var(--trace-mid), var(--trace-high)); }
+.focus-products { border-top: 1px solid var(--line); padding: 10px 0 12px; }
+.focus-products h3 { margin-bottom: 3px; }
+.product-explanation { color: var(--muted); font-size: 11px; margin-bottom: 7px; }
+.product-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; }
+.product-grid .empty { grid-column: 1 / -1; }
+.product-order { min-width: 0; background: var(--layer); border: 1px solid var(--line); border-radius: 8px; padding: 7px; }
+.product-order strong { color: var(--product-color); font: 700 12px/1.3 var(--mono); }
+.product-order[data-im="3"] { --product-color: var(--im3); }
+.product-order[data-im="5"] { --product-color: var(--im5); }
+.product-order[data-im="7"] { --product-color: var(--im7); }
+.product-order ul { list-style: none; margin: 3px 0 0; padding: 0; max-height: 144px; overflow-y: auto; }
+.product-order li { display: grid; gap: 1px; padding-block: 4px; font-size: 10px; overflow-wrap: anywhere; }
+.product-order li + li { border-top: 1px solid var(--line); }
+.product-frequency { font-size: 11px; font-weight: 700; }
+.product-detail { color: var(--muted); }
+.product-level { color: var(--subtle); }
+.fleet { border-top: 1px solid var(--line); padding-top: 10px; }
+.fleet h3 { margin-bottom: 7px; font-size: 12px; font-weight: 650; color: var(--muted); }
+.fleet-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px; }
+.fleet-grid.dense { max-height: 233px; overflow-y: auto; padding: 3px; margin: -3px; }
+.carrier {
+  min-width: 0;
+  display: grid;
+  gap: 3px;
+  padding: 7px 9px;
+  background: var(--layer);
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  text-align: left;
+  color: var(--muted);
+  font-size: 11px;
+}
+.carrier:hover, .carrier[aria-pressed="true"] { border-color: var(--accent); }
+.carrier[aria-pressed="true"] { background: color-mix(in srgb, var(--accent) 8%, var(--card)); }
+.carrier .carrier-head, .carrier .carrier-level { display: flex; justify-content: space-between; align-items: baseline; gap: 6px 10px; flex-wrap: wrap; }
+.carrier strong { color: var(--ink); font: 700 13px/1.2 var(--mono); }
+.carrier .slot { color: var(--subtle); margin-left: 4px; font-size: 10px; }
+.carrier .grade { color: var(--healthy); font-weight: 650; }
+.carrier .grade.mild, .carrier .grade.poor { color: var(--caution); }
+.carrier .grade.tear, .carrier .grade.lost, .carrier .grade.over, .carrier .grade.weak { color: var(--danger); }
+.carrier small { color: var(--subtle); font-size: 10px; }
+.empty { color: var(--muted); font-size: 13px; }
+.fleet-grid .empty { grid-column: 1 / -1; padding: 4px 0; }
+
+.model-card .card-head { margin-bottom: 9px; }
+.ranges { display: grid; grid-template-columns: 1fr 1fr; gap: 15px; }
+.range-field { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: baseline; gap: 4px 5px; }
+.range-field label { font-size: 12px; font-weight: 600; }
+.range-field output { color: var(--accent); font-size: 12px; font-weight: 700; white-space: nowrap; }
+.range-field input { grid-column: 1 / -1; width: 100%; height: 23px; margin: 0; accent-color: var(--accent); cursor: pointer; }
+.range-meta { grid-column: 1 / -1; display: flex; align-items: baseline; justify-content: space-between; gap: 4px; min-height: 15px; color: var(--subtle); font-size: 10px; }
+.quiet-link { color: var(--accent); background: none; border: 0; padding: 0; text-decoration: none; font-weight: 600; font-size: 11px; }
+.channel-unit, .count-label { color: var(--subtle); font-size: 11px; font-weight: 650; }
+.channel-table { display: grid; gap: 6px; }
+.band-row { display: grid; grid-template-columns: 80px minmax(0, 1fr); gap: 5px; align-items: center; }
+.band-label { display: grid; gap: 1px; align-content: center; }
+.band-label strong { font-size: 12px; line-height: 1.3; }
+.band-label small { color: var(--subtle); font: 9px/1.25 var(--mono); white-space: nowrap; }
+.band-buttons { display: grid; grid-template-columns: repeat(8, minmax(0, 1fr)); gap: 4px; }
+.band-buttons.wide { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+.channel {
+  --join: var(--trace-low);
+  --indicator: var(--trace-low);
+  position: relative;
+  padding: 4px 1px 3px;
+  min-width: 0;
+  min-height: 35px;
+  display: grid;
+  align-content: center;
+  justify-items: center;
+  gap: 1px;
+  border: 1px solid color-mix(in srgb, var(--join) 25%, var(--line));
+  border-radius: 6px;
+  background: color-mix(in srgb, var(--join) 5%, var(--card));
+  color: var(--ink);
+  font-family: var(--mono);
+}
+.channel[aria-pressed="true"] {
+  background: color-mix(in srgb, var(--join) 16%, var(--card));
+  border-color: color-mix(in srgb, var(--join) 75%, var(--line));
+}
+.channel:hover { border-color: var(--join); }
+.channel-code { font-size: 11px; font-weight: 750; line-height: 1.1; letter-spacing: -.055em; }
+.channel-freq { color: var(--subtle); font-size: 9px; line-height: 1.1; letter-spacing: -.045em; }
+.channel-dot { position: absolute; width: 4px; height: 4px; border-radius: 50%; top: 4px; right: 3px; background: var(--indicator); }
+.channel.pending { --join: var(--subtle) !important; --indicator: var(--subtle) !important; }
+.channel-legend { display: grid; gap: 2px; margin-top: 10px; color: var(--muted); font-size: 11px; }
+.channel-legend > span { display: flex; align-items: baseline; gap: 6px; }
+.channel-legend i { flex: none; width: 5px; height: 5px; border-radius: 50%; background: var(--trace-low); align-self: center; }
+.channel-legend > span + span i { background: var(--trace-high); }
+.dji-note, .pool-note, .pool-status, .calculating { color: var(--subtle); font-size: 11px; margin-top: 7px; overflow-wrap: anywhere; }
+.pool-status { color: var(--accent); }
+.pool-status:empty { display: none; }
+.inline-details { margin-top: 6px; color: var(--muted); font-size: 11px; }
+.inline-details summary { color: var(--accent); font-weight: 650; }
+.inline-details p { margin-top: 6px; }
+.recommend { border-top: 1px solid var(--line); padding-top: 10px; margin-top: 12px; }
+.recommend-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 7px; }
+.auto-button { color: var(--accent); background: color-mix(in srgb, var(--accent) 8%, var(--card)); min-height: 30px; }
+.preset-row { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 4px; }
+.preset-row .btn { padding: 5px 2px; min-height: 31px; background: var(--layer); border-color: var(--line); white-space: nowrap; font-size: 11px; }
+.preset-row .btn:hover { border-color: var(--accent); }
+
+.report-head { margin-bottom: 10px; }
+.report-rows { display: grid; gap: 6px; }
+.report-rows .empty { grid-column: 1 / -1; }
+.empty.report-empty { display: flex; align-items: center; gap: 8px; padding: 9px 10px; border-radius: 8px; background: var(--layer); }
+.report-empty i { width: 7px; height: 7px; flex: none; border-radius: 50%; background: var(--trace-low); }
+.report-row { display: grid; gap: 2px; min-width: 0; padding: 7px 8px; background: var(--layer); border-radius: 7px; border-left: 2px solid var(--caution); }
+.report-row.direct { border-left-color: var(--danger); }
+.report-row .formula { color: var(--ink); font-size: 12px; font-weight: 650; overflow-wrap: anywhere; }
+.report-row .detail { color: var(--muted); font-size: 11px; overflow-wrap: anywhere; }
+.report-focus { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 8px; padding: 2px 5px 2px 9px; background: color-mix(in srgb, var(--accent) 8%, var(--layer)); color: var(--accent); border-radius: 7px; font-size: 12px; }
+.report-toggle { width: 100%; margin-top: 8px; min-height: 32px; }
+.report-nav { display: grid; justify-items: stretch; gap: 4px; position: fixed; right: max(12px, env(safe-area-inset-right)); bottom: max(13px, env(safe-area-inset-bottom)); z-index: 3; }
+.report-nav .btn { justify-content: start; box-shadow: var(--shade); }
+
+.guide { margin-top: 19px; padding: 20px; }
+.guide > .card-head { border-bottom: 1px solid var(--line); padding-bottom: 12px; margin-bottom: 12px; }
+.guide-body { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); column-gap: 30px; row-gap: 13px; }
+.guide-block h3 { margin-bottom: 3px; }
+.guide-block p, .guide-block ul, .details-body { color: var(--muted); font-size: 13px; line-height: 1.65; }
+.guide-block ul, .details-body ul { margin: 4px 0 0; padding-left: 19px; }
+.guide-block li + li, .details-body li + li, .details-body p + p { margin-top: 4px; }
+.guide-details { border-top: 1px solid var(--line); margin-top: 12px; padding-top: 9px; }
+summary { cursor: pointer; }
+.guide-details summary { width: fit-content; font-weight: 650; }
+.details-body { padding: 7px 0 3px; }
+.model-matrix { margin: 8px 0; overflow-x: auto; }
+.model-matrix table { border-collapse: collapse; text-align: left; }
+.model-matrix th, .model-matrix td { padding: 3px 10px 3px 0; border-bottom: 1px solid var(--line); white-space: nowrap; }
+.model-matrix th { font-size: 11px; color: var(--ink); }
+.model-formulas { display: grid; gap: 4px; margin: 7px 0; }
+.model-formulas code { width: fit-content; max-width: 100%; padding: 3px 6px; border-radius: 5px; background: var(--layer); font-size: 11px; overflow-wrap: anywhere; }
+.source-url { font-size: 11px; overflow-wrap: anywhere; }
+.footer { display: flex; justify-content: space-between; flex-wrap: wrap; gap: 7px; padding: 12px 1px 23px; color: var(--subtle); font-size: 11px; }
+.footer a { text-decoration: none; }
+.footer-credits { flex-basis: 100%; display: flex; flex-wrap: wrap; gap: 3px 15px; padding-top: 8px; border-top: 1px solid var(--line); color: var(--muted); font-size: 12px; }
+.footer-credits a { font-weight: 650; text-decoration: underline; }
+
+.toast {
+  position: fixed;
+  z-index: 4;
+  left: 50%;
+  bottom: max(19px, env(safe-area-inset-bottom));
+  transform: translateX(-50%);
+  width: max-content;
+  max-width: calc(100% - 24px);
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 8px 9px;
+  background: var(--card);
+  border: 1px solid color-mix(in srgb, var(--danger) 55%, var(--line));
+  box-shadow: 0 10px 42px rgba(15, 29, 47, .19);
+  border-radius: 11px;
+  color: var(--danger);
+  line-height: 1.4;
+  font-size: 12px;
+}
+.toast-sign { flex: none; display: grid; place-items: center; width: 24px; height: 24px; border-radius: 50%; font-weight: 800; background: color-mix(in srgb, var(--danger) 12%, var(--card)); }
+.toast small { display: block; color: var(--muted); }
+.toast .btn { flex: none; min-height: 32px; }
+dialog {
+  max-width: calc(100% - 26px);
+  padding: 0;
+  border: 1px solid var(--line-strong);
+  border-radius: 14px;
+  background: var(--card);
+  color: var(--ink);
+  box-shadow: 0 20px 85px rgba(5, 14, 27, .35);
+}
+dialog::backdrop { background: rgba(9, 17, 30, .65); backdrop-filter: blur(3px); }
+.confirm-dialog { width: 420px; }
+.dialog-content { padding: 22px; }
+.dialog-sign { display: grid; place-items: center; width: 34px; height: 34px; border-radius: 9px; background: color-mix(in srgb, var(--caution) 13%, var(--card)); color: var(--caution); font-size: 22px; font-weight: 800; margin-bottom: 12px; }
+.dialog-content p { margin-top: 8px; color: var(--muted); }
+.dialog-actions { margin-top: 17px; display: flex; justify-content: flex-end; gap: 7px; }
+.btn.strong { background: var(--accent); color: var(--card); border-color: var(--accent); }
+.btn.strong:hover { background: color-mix(in srgb, var(--accent) 85%, var(--ink)); }
+[data-theme="dark"] .btn.strong { color: #101c2d; }
+.all-dialog {
+  inset: 0;
+  margin: 0;
+  width: 100%;
+  height: 100%;
+  max-width: none;
+  max-height: none;
+  border: 0;
+  border-radius: 0;
+  background: radial-gradient(ellipse at 50% 42%, #3b1d3b, #121c32 67%, #0a1526);
+  color: #fff1f1;
+}
+.all-dialog[open] { display: grid; place-items: center; }
+.all-content { width: min(650px, 100%); padding: 23px; text-align: center; }
+.all-symbol { font: 750 clamp(105px, 22vw, 245px)/.92 var(--mono); color: #ffadbc; text-shadow: 0 0 40px #954256; }
+.all-content h2 { margin: 15px 0 9px; font-size: clamp(23px, 5vw, 40px); }
+.all-content p:not(.all-symbol) { color: #f6ccd8; }
+.all-content .btn { margin-top: 22px; background: #ffadbc; color: #201629; border-color: #ffadbc; }
+.all-content .btn:hover { background: #ffd0da; }
+.noscript { margin: 18px; color: var(--danger); }
+
+@media (min-width: 1200px) {
+  .report-rows { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+@media (max-width: 1130px) {
+  .frame { width: calc(100% - 36px); }
+  .workspace { grid-template-columns: minmax(0, 1.25fr) minmax(389px, 1fr); gap: 12px; }
+  .card { padding: 14px; }
+  .band-row { grid-template-columns: 73px minmax(0, 1fr); }
+  .band-buttons { gap: 3px; }
+  .channel-dot { right: 2px; top: 2px; width: 3px; height: 3px; }
+}
+@media (max-width: 880px) {
+  .frame { width: calc(100% - 32px); }
+  .workspace { grid-template-columns: minmax(0, 1fr); }
+  .intro { margin-bottom: 17px; }
+  .main { padding-top: 23px; }
+  .chart-wrap { height: 309px; }
+  .guide-body { column-gap: 17px; }
+  .report-rows { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+@media (max-width: 640px) {
+  .frame { width: calc(100% - 22px); }
+  .topbar-inner { min-height: 55px; flex-wrap: wrap; gap: 5px 8px; padding: 7px 0 6px; }
+  .brand { font-size: 12px; gap: 6px; }
+  .signal-logo { width: 28px; height: 28px; border-radius: 8px; }
+  .jump-links { order: 3; margin: 0 0 0 3px; flex-basis: 100%; gap: 16px; }
+  .jump-links a { font-size: 11px; padding: 2px 0; }
+  .preferences { gap: 4px; }
+  .picker-trigger { min-height: 29px; padding: 4px 6px; font-size: 10px; gap: 3px; }
+  .chevron { margin-right: 1px; }
+  .language-icon { display: none; }
+  .picker-menu { min-width: max(122px, 100%); }
+  .main { padding-top: 17px; }
+  .intro { align-items: start; flex-direction: column; gap: 9px; margin-bottom: 12px; }
+  .title-line { gap: 8px; align-items: baseline; }
+  .title-dot { width: 8px; height: 8px; box-shadow: 0 0 0 3px color-mix(in srgb, var(--severity) 12%, transparent); }
+  h1 { font-size: clamp(22px, 5.9vw, 30px); }
+  .intro p { margin: 4px 0 0 16px; font-size: 12px; }
+  .reset { min-height: 31px; margin-left: 16px; }
+  .summary { margin-bottom: 10px; border-radius: 11px; }
+  .metric { padding: 7px 7px 8px; }
+  .metric-label { font-size: 10px; }
+  .metric-value { gap: 3px; }
+  .metric-value output { font-size: 21px; }
+  .metric-unit { font-size: 9px; }
+  .risk-meter { width: 23px; margin-left: 1px; }
+  .work-column, .control-column { gap: 10px; }
+  .card { padding: 11px; border-radius: 11px; }
+  h2 { font-size: 17px; }
+  .chart-wrap { height: 253px; }
+  .orders { gap: 3px; }
+  .order { padding: 4px 5px; min-height: 26px; font-size: 10px; gap: 3px; }
+  .order i { width: 9px; }
+  .chart-caption { font-size: 10px; }
+  .risk-key i { width: 23px; }
+  .report-rows, .guide-body { grid-template-columns: minmax(0, 1fr); }
+  .report-nav { grid-auto-flow: column; right: 7px; bottom: 8px; }
+  .report-nav .btn { min-height: 31px; padding: 5px 6px; font-size: 10px; }
+  .guide { margin-top: 11px; }
+}
+@media (max-width: 470px) {
+  .topbar-inner { justify-content: space-between; }
+  .preferences { margin-left: 0; }
+  .band-buttons { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+  .channel-dot { right: 4px; top: 4px; width: 4px; height: 4px; }
+  .product-grid { grid-template-columns: minmax(0, 1fr); }
+}
+@media (max-width: 348px) {
+  .card, .metric { padding-inline: 6px; }
+  .spectrum-head { gap: 4px; }
+  .order i { display: none; }
+  .metric-unit { display: none; }
+}
+  </style>
+</head>
+<body>
+  <header class="topbar" id="top">
+    <div class="frame topbar-inner">
+      <a class="brand" href="#main">
+        <span class="signal-logo" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></span>
+        <span data-text="brand">FPV 频谱实验台</span>
+      </a>
+      <nav class="jump-links" data-aria="jump">
+        <a href="#spectrum" data-text="spectrum">实时频谱</a>
+        <a href="#channels" data-text="channels">频道表</a>
+        <a href="#principle" data-text="principle">干扰原理</a>
+      </nav>
+      <div class="preferences" id="preferences">
+        <div class="picker">
+          <button type="button" class="picker-trigger" id="language-button" aria-controls="language-menu" aria-expanded="false">
+            <span class="language-icon" aria-hidden="true">文</span><span id="language-current">简体中文</span><span class="chevron" aria-hidden="true"></span>
+          </button>
+          <div class="picker-menu" id="language-menu" hidden></div>
+        </div>
+        <div class="picker">
+          <button type="button" class="picker-trigger" id="theme-button" aria-controls="theme-menu" aria-expanded="false">
+            <span id="theme-icon" class="theme-icon" aria-hidden="true">◐</span><span id="theme-current">跟随系统</span><span class="chevron" aria-hidden="true"></span>
+          </button>
+          <div class="picker-menu" id="theme-menu" hidden></div>
+        </div>
+        <div class="picker">
+          <button type="button" class="picker-trigger" id="accent-button" aria-controls="accent-menu" aria-expanded="false">
+            <span class="swatch current-swatch" aria-hidden="true"></span><span id="accent-current">天蓝</span><span class="chevron" aria-hidden="true"></span>
+          </button>
+          <div class="picker-menu" id="accent-menu" hidden></div>
+        </div>
+      </div>
+    </div>
+  </header>
+
+  <main id="main" class="frame main">
+    <section class="intro" aria-labelledby="page-title">
+      <div>
+        <div class="title-line">
+          <span class="title-dot" id="title-dot" aria-hidden="true"></span>
+          <h1 id="page-title" data-text="title">模拟/HDZ/大疆图传同时飞行-干扰模拟</h1>
+        </div>
+        <p data-text="intro">选择图传频道，观察多机同飞时的互调和接收画质。</p>
+      </div>
+      <button type="button" class="btn reset" id="reset">
+        <span class="reset-icon" aria-hidden="true">↺</span><span data-text="reset">重置到默认值</span>
+      </button>
+    </section>
+
+    <div class="summary" aria-label="仿真状态" data-aria="summary">
+      <div class="metric">
+        <span class="metric-label" data-text="onAir">已启用频道</span>
+        <div class="metric-value"><output id="active-count">2</output><span class="metric-unit" id="active-total"></span></div>
+      </div>
+      <div class="metric">
+        <span class="metric-label" data-text="conflictCount">冲突条目</span>
+        <div class="metric-value"><output id="conflict-count">0</output><span class="metric-unit" data-text="conflictTypes">互调 + 邻道</span></div>
+      </div>
+      <div class="metric">
+        <span class="metric-label" data-text="peakRisk">最高拥挤度</span>
+        <div class="metric-value"><output id="peak-risk">0%</output><span class="risk-meter" aria-hidden="true"><i id="peak-meter"></i></span></div>
+      </div>
+    </div>
+
+    <div class="workspace">
+      <div class="work-column">
+        <section class="card spectrum-card" id="spectrum" aria-labelledby="spectrum-title">
+          <div class="card-head spectrum-head">
+            <div>
+              <h2 id="spectrum-title" data-text="spectrum">实时频谱</h2>
+              <p class="spectrum-range" id="view-range">5558–6017 MHz</p>
+            </div>
+            <div class="orders" role="group" data-aria="orders">
+              <button type="button" class="order im3" data-order="3" aria-pressed="true"><i aria-hidden="true"></i>IM3</button>
+              <button type="button" class="order im5" data-order="5" aria-pressed="true"><i aria-hidden="true"></i>IM5</button>
+              <button type="button" class="order im7" data-order="7" aria-pressed="true"><i aria-hidden="true"></i>IM7</button>
+            </div>
+          </div>
+          <div class="chart-wrap" id="chart-wrap">
+            <canvas id="chart" role="img" aria-describedby="chart-help" data-aria="chartLabel"></canvas>
+            <div class="focus-tag" id="chart-focus" hidden>
+              <span id="focus-label"></span>
+              <button type="button" data-clear-focus data-aria="clearFocus">×</button>
+            </div>
+          </div>
+          <div class="chart-caption">
+            <p id="chart-help" data-text="chartHelp">点击载波或下方接收读数，查看它打出去的干扰。</p>
+            <div class="risk-key"><span data-text="riskLow">低</span><i aria-hidden="true"></i><span data-text="riskHigh">高</span></div>
+          </div>
+          <section class="focus-products" id="focus-products" aria-labelledby="focus-products-title" hidden>
+            <h3 id="focus-products-title" data-text="productTitle">聚焦互调产物</h3>
+            <p class="product-explanation" data-text="productHelp">每个产物由两路信号共同生成。列表也显示未启用频道附近的落点。</p>
+            <div class="product-grid" id="product-grid"></div>
+          </section>
+          <div class="fleet">
+            <h3 data-text="readouts">接收读数</h3>
+            <div class="fleet-grid" id="fleet-grid"></div>
+          </div>
+        </section>
+
+        <section class="card report-card" id="conflicts" aria-labelledby="report-title">
+          <div class="card-head report-head">
+            <h2 id="report-title" data-text="report">冲突报告</h2>
+            <span class="count-label" id="report-count"></span>
+          </div>
+          <div class="report-focus" id="report-focus" hidden>
+            <span id="report-focus-label"></span>
+            <button type="button" data-clear-focus data-aria="clearFocus">×</button>
+          </div>
+          <div id="report-rows" class="report-rows"></div>
+          <button type="button" class="btn report-toggle" id="report-toggle" aria-controls="report-rows" aria-expanded="false" hidden></button>
+        </section>
+      </div>
+
+      <aside class="control-column">
+        <section class="card model-card" id="model" aria-labelledby="model-title">
+          <div class="card-head">
+            <h2 id="model-title" data-text="signal">信号设置</h2>
+            <a class="quiet-link" href="#model-notes" id="model-link" data-text="modelNotes">模型参数</a>
+          </div>
+          <div class="ranges">
+            <div class="range-field">
+              <label for="power" data-text="power">发射功率</label>
+              <output for="power" id="power-value">25 mW</output>
+              <input id="power" type="range" min="0" max="7" step="1" value="1">
+              <div class="range-meta"><span>1 mW</span><span>10 W</span></div>
+            </div>
+            <div class="range-field">
+              <label for="rx" data-text="rx">接收强度</label>
+              <output for="rx" id="rx-value">−58 dBm</output>
+              <input id="rx" type="range" min="-110" max="0" step="1" value="-58">
+              <div class="range-meta">
+                <span id="rx-mode" data-text="rxAuto">自动估算</span>
+                <button type="button" id="rx-auto" class="quiet-link" data-text="useAuto" hidden>恢复自动</button>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <section class="card channel-card" id="channels" aria-labelledby="channel-title">
+          <div class="card-head channel-head">
+            <div>
+              <h2 id="channel-title" data-text="channels">频道表</h2>
+              <p data-text="channelHelp">点击频道开关载波，行首显示中心频率范围。</p>
+            </div>
+            <span class="channel-unit">MHz</span>
+          </div>
+          <div class="channel-table" id="channel-table" data-aria="channels"></div>
+          <p class="calculating" id="calculating" role="status" data-text="calculating" hidden>正在计算频道提示…</p>
+          <div class="channel-legend">
+            <span><i aria-hidden="true"></i><span data-text="joinLegend">未开：加入后的拥挤度</span></span>
+            <span><i aria-hidden="true"></i><span data-text="removeLegend">已开：关闭后对其他频道的改善幅度</span></span>
+          </div>
+          <p class="dji-note" data-text="djiNote">DJI V1、O3、O4 演示功率固定 +27.5 dBm。</p>
+          <details class="inline-details" id="channel-notes">
+            <summary data-text="channelNotes">频道数据与地区差异</summary>
+            <div id="channel-note-body"></div>
+          </details>
+          <div class="recommend">
+            <div class="recommend-head">
+              <h3 data-text="recommend">多机推荐</h3>
+              <button type="button" class="btn auto-button" id="auto" data-text="auto">自动调频</button>
+            </div>
+            <div class="preset-row" id="presets"></div>
+            <p class="pool-note" data-text="poolNote">默认池：R1–R8、E1、F1、F2、F4。手动开过的频段整行解锁，直至重置。</p>
+            <p class="pool-status" id="pool-status" aria-live="polite"></p>
+          </div>
+        </section>
+      </aside>
+    </div>
+
+    <article class="card guide" id="principle" aria-labelledby="principle-title">
+      <div class="card-head">
+        <h2 id="principle-title" data-text="articleTitle">FPV一起飞的干扰是怎么产生的</h2>
+      </div>
+      <div class="guide-body" id="guide-body"></div>
+      <details class="guide-details" id="model-notes">
+        <summary data-text="modelNotes">模型参数</summary>
+        <div class="details-body" id="model-note-body"></div>
+      </details>
+      <details class="guide-details" id="readme">
+        <summary data-text="readme">更新日志 / README</summary>
+        <div class="details-body" id="readme-body"></div>
+      </details>
+    </article>
+    <footer class="footer">
+      <span data-text="footer">FPV 图传互调教学模拟 · 电平与画质为估算</span>
+      <a href="#top" data-text="backTop">回到页面顶部</a>
+      <div class="footer-credits">
+        <span><span data-text="creditBy">由</span><a href="https://b23.tv/5GHfgbC" target="_blank" rel="noopener noreferrer">碎恋彤云_sys</a><span data-text="creditAnd">与</span><a href="https://chatgpt.com/" target="_blank" rel="noopener noreferrer">ChatGPT</a><span data-text="creditEnd">联合开发。</span></span>
+        <span><span data-text="thanksFor">感谢</span><a href="https://917813.com.cn/" target="_blank" rel="noopener noreferrer">YZBJFPV</a><span data-text="thanksEnd">的支持。</span></span>
+      </div>
+    </footer>
+  </main>
+
+  <div class="toast" id="warning" role="status" hidden>
+    <span class="toast-sign" aria-hidden="true">!</span>
+    <div><strong data-text="warning">开发者不建议你这样做 —— 肯定会互相串得没边的</strong><small id="warning-count"></small></div>
+    <button type="button" class="btn" id="warning-ok" data-text="gotIt">我已了解</button>
+  </div>
+
+  <nav class="report-nav" id="report-nav" data-aria="reportNav" hidden>
+    <button type="button" class="btn" id="report-top" data-aria="reportTop" data-title="reportTop">↑ <span data-text="reportTop">回到顶部</span></button>
+    <button type="button" class="btn" id="report-bottom" data-aria="reportBottom" data-title="reportBottom">↓ <span data-text="reportBottom">到底部</span></button>
+    <button type="button" class="btn" id="report-collapse" data-aria="collapse">− <span data-text="collapse">收起</span></button>
+  </nav>
+
+  <dialog id="confirm" class="confirm-dialog" aria-labelledby="confirm-title" aria-describedby="confirm-copy">
+    <div class="dialog-content">
+      <span class="dialog-sign" aria-hidden="true">?</span>
+      <h2 id="confirm-title"></h2>
+      <p id="confirm-copy" data-text="confirmCopy">6 个已经是正常使用的天花板。再往上加，互调产物会把整张表染红，没有一架能飞。</p>
+      <div class="dialog-actions">
+        <button type="button" class="btn" id="cancel-add" autofocus data-text="cancel">算了</button>
+        <button type="button" class="btn strong" id="accept-add" data-text="confirmAdd">确定，加上</button>
+      </div>
+    </div>
+  </dialog>
+
+  <dialog id="all-on" class="all-dialog" aria-labelledby="all-title" aria-describedby="all-copy">
+    <div class="all-content">
+      <p class="all-symbol" aria-hidden="true">?</p>
+      <h2 id="all-title"></h2>
+      <p id="all-copy" data-text="allCopy">你已经不是在飞穿越机了 —— 你把整条 5.8G 频段按在地上来回摩擦</p>
+      <button type="button" class="btn strong" id="all-ok" autofocus data-text="gotIt">我已了解</button>
+    </div>
+  </dialog>
+
+  <noscript><p class="noscript">此离线演示需要浏览器启用 JavaScript。 / This offline demo needs JavaScript.</p></noscript>
+  <script>
+  "use strict";
+  (() => {
+  const LOCALES = [
+    { id: "zh-CN", label: "简体中文" },
+    { id: "zh-Hant", label: "繁體中文" },
+    { id: "ja", label: "日本語" },
+    { id: "ko", label: "한국어" },
+    { id: "en", label: "English" },
+  ];
+
+  const WORDS = {
+    brand: ["FPV 频谱实验台", "FPV 頻譜實驗台", "FPV スペクトラムラボ", "FPV 스펙트럼 실험실", "FPV Spectrum Lab"],
+    title: [
+      "模拟/HDZ/大疆图传同时飞行-干扰模拟",
+      "類比／HDZ／DJI 圖傳同飛干擾模擬",
+      "アナログ・HDZ・DJI 混在飛行の干渉シミュレーター",
+      "아날로그·HDZ·DJI 동시 비행 간섭 시뮬레이터",
+      "Analog, HDZ & DJI FPV interference simulator",
+    ],
+    intro: [
+      "选择图传频道，观察多机同飞时的互调和接收画质。",
+      "選擇圖傳頻道，觀察多機同飛時的互調與接收畫質。",
+      "映像チャンネルを選び、同時飛行時の相互変調と受信画質を確認できます。",
+      "영상 채널을 선택해 여러 기체가 함께 비행할 때 생기는 상호변조와 수신 화질을 살펴보세요.",
+      "Choose video channels to see how intermodulation affects a group flight.",
+    ],
+    jump: ["页面导航", "頁面導覽", "ページ内ナビゲーション", "페이지 이동", "On this page"],
+    language: ["语言", "語言", "言語", "언어", "Language"],
+    theme: ["深浅色模式", "深淺色模式", "表示モード", "화면 모드", "Appearance"],
+    accent: ["主题色", "主題色", "アクセント色", "강조색", "Accent color"],
+    themeSystem: ["跟随系统", "跟隨系統", "システム", "시스템", "System"],
+    themeLight: ["浅色", "淺色", "ライト", "라이트", "Light"],
+    themeDark: ["深色", "深色", "ダーク", "다크", "Dark"],
+    sky: ["天蓝", "天藍", "スカイ", "하늘색", "Sky"],
+    cyan: ["青色", "青色", "シアン", "청록", "Cyan"],
+    emerald: ["翠绿", "翠綠", "エメラルド", "에메랄드", "Emerald"],
+    lime: ["黄绿", "黃綠", "ライム", "라임", "Lime"],
+    amber: ["琥珀", "琥珀", "アンバー", "호박색", "Amber"],
+    rose: ["玫红", "玫紅", "ローズ", "로즈", "Rose"],
+    violet: ["紫罗兰", "紫羅蘭", "バイオレット", "보라", "Violet"],
+    reset: ["重置到默认值", "重設為預設值", "初期状態に戻す", "기본값으로 초기화", "Reset to defaults"],
+    summary: ["仿真状态", "模擬狀態", "シミュレーションの状態", "시뮬레이션 상태", "Simulation status"],
+    onAir: ["已启用频道", "已啟用頻道", "送信中のチャンネル", "활성 채널", "Channels on air"],
+    conflictCount: ["冲突条目", "衝突項目", "干渉件数", "간섭 항목", "Conflict entries"],
+    conflictTypes: ["互调 + 邻道", "互調 + 鄰道", "相互変調＋隣接", "상호변조 + 인접", "IMD + adjacent"],
+    peakRisk: ["最高拥挤度", "最高擁擠度", "最大混雑度", "최대 혼잡도", "Peak congestion"],
+    spectrum: ["实时频谱", "即時頻譜", "リアルタイムスペクトラム", "실시간 스펙트럼", "Live spectrum"],
+    orders: ["互调阶数", "互調階數", "相互変調の次数", "상호변조 차수", "Intermodulation orders"],
+    order: ["{n} 阶互调", "{n} 階互調", "{n} 次相互変調", "{n}차 상호변조", "Order {n} intermodulation"],
+    chartLabel: ["载波和互调产物的实时频谱", "載波與互調產物的即時頻譜", "搬送波と相互変調積のリアルタイムスペクトラム", "반송파와 상호변조 성분의 실시간 스펙트럼", "Live spectrum of carriers and intermodulation products"],
+    chartHelp: [
+      "点击载波或下方接收读数，查看它打出去的干扰。",
+      "點選載波或下方接收讀數，查看它對其他頻率造成的干擾。",
+      "搬送波または下の受信情報を選ぶと、そのチャンネルが生む干渉を表示します。",
+      "반송파나 아래 수신 정보를 누르면 해당 채널이 만드는 간섭을 볼 수 있습니다.",
+      "Select a carrier or a receiver reading to trace the interference it generates.",
+    ],
+    focus: [
+      "{ch} 对其他频率造成的干扰",
+      "{ch} 對其他頻率造成的干擾",
+      "{ch} が他の周波数に与える干渉",
+      "{ch}가 다른 주파수에 주는 간섭",
+      "Interference {ch} produces on other frequencies",
+    ],
+    clearFocus: ["退出频点聚焦", "退出頻點聚焦", "チャンネルの強調を解除", "채널 강조 해제", "Clear channel focus"],
+    productTitle: ["聚焦互调产物", "聚焦互調產物", "選択中の相互変調積", "선택 채널의 상호변조 성분", "Focused intermodulation products"],
+    productHelp: [
+      "每个产物由两路信号共同生成。列表也显示未启用频道附近的落点。",
+      "每個產物由兩路訊號共同產生。清單也顯示未啟用頻道附近的落點。",
+      "各成分は二つの信号から生じます。送信していないチャンネル付近の成分も一覧に含めます。",
+      "각 성분은 두 신호에서 함께 생깁니다. 꺼진 채널 근처에 떨어지는 주파수도 표시합니다.",
+      "Each product comes from two signals. The list includes frequencies near channels that are off.",
+    ],
+    noProduct: [
+      "启用另一条载波，并打开至少一个互调阶数，即可查看产物。",
+      "啟用另一條載波，並開啟至少一個互調階數，即可查看產物。",
+      "搬送波をもう一つ送信し、いずれかの次数を有効にすると相互変調積を表示します。",
+      "반송파를 하나 더 켜고 상호변조 차수를 하나 이상 선택하면 성분이 표시됩니다.",
+      "Enable a second carrier and at least one intermodulation order to see products.",
+    ],
+    onCenter: ["同中心 {ch}", "同中心 {ch}", "中心一致 {ch}", "중심 일치 {ch}", "On center: {ch}"],
+    belowTrace: ["低于曲线显示门限", "低於曲線顯示門檻", "曲線の表示下限未満", "곡선 표시 기준 미만", "Below trace threshold"],
+    offPlot: ["频谱视野外", "頻譜視野外", "表示周波数範囲外", "스펙트럼 표시 범위 밖", "Outside the plot range"],
+    riskLow: ["低", "低", "低", "낮음", "Low"],
+    riskHigh: ["高", "高", "高", "높음", "High"],
+    readouts: ["接收读数", "接收讀數", "受信情報", "수신 정보", "Receiver readings"],
+    noAir: ["在频道表里启用频道即可开始模拟。", "在頻道表中啟用頻道即可開始模擬。", "チャンネル表から有効にするとシミュレーションを始められます。", "채널 표에서 채널을 켜면 시뮬레이션이 시작됩니다.", "Enable channels in the table to start the simulation."],
+    good: ["可用", "可用", "受信良好", "사용 가능", "Usable"],
+    mild: ["轻微噪点", "輕微雜訊", "軽いノイズ", "약한 잡음", "Slight noise"],
+    poor: ["明显干扰", "明顯干擾", "目立つ干渉", "뚜렷한 간섭", "Visible interference"],
+    tear: ["画面撕裂", "畫面撕裂", "映像の乱れ", "화면 깨짐", "Image tearing"],
+    lost: ["失锁黑屏", "失鎖黑畫面", "同期外れ", "동기 손실", "Loss of lock"],
+    over: ["信号过强", "訊號過強", "信号過大", "신호 과다", "Receiver overload"],
+    weak: ["信号过弱", "訊號過弱", "信号微弱", "신호 미약", "Below sensitivity"],
+    cn: ["C/N 估算", "C/N 估算", "C/N 推定", "C/N 추정", "Est. C/N"],
+    ci: ["载干比 C/I", "載干比 C/I", "搬送波対干渉比 C/I", "반송파 대 간섭비 C/I", "Carrier-to-interference C/I"],
+    headroom: ["过载余量", "過載餘裕", "過負荷までの余裕", "과부하 여유", "Overload headroom"],
+    signal: ["信号设置", "訊號設定", "信号設定", "신호 설정", "Signal settings"],
+    power: ["发射功率", "發射功率", "送信出力", "송신 출력", "Transmit power"],
+    rx: ["接收强度", "接收強度", "受信レベル", "수신 레벨", "Receive level"],
+    rxAuto: ["自动估算", "自動估算", "自動推定", "자동 추정", "Automatic"],
+    rxManual: ["手动覆盖", "手動覆寫", "手動設定", "수동 지정", "Manual override"],
+    useAuto: ["恢复自动", "恢復自動", "自動に戻す", "자동 복원", "Use auto"],
+    channels: ["频道表", "頻道表", "チャンネル表", "채널 표", "Channel table"],
+    channelHelp: [
+      "点击频道开关载波，行首显示中心频率范围。",
+      "點選頻道切換載波，列首顯示中心頻率範圍。",
+      "チャンネルを選んで搬送波を切り替えます。行頭は中心周波数の範囲です。",
+      "채널을 눌러 반송파를 켜고 끕니다. 행의 앞에는 중심 주파수 범위가 표시됩니다.",
+      "Toggle carriers. Each row begins with its center-frequency range.",
+    ],
+    joinLegend: ["未开：加入后的拥挤度", "未開：加入後的擁擠度", "オフ：追加後の混雑度", "꺼짐: 추가했을 때의 혼잡도", "Off: congestion after adding this channel"],
+    removeLegend: ["已开：关闭后对其他频道的改善幅度", "已開：關閉後對其他頻道的改善幅度", "オン：停止すると他局が改善する度合い", "켜짐: 끄면 다른 채널이 개선되는 정도", "On: improvement for other channels if removed"],
+    addRisk: ["加入后的拥挤度 {n}%", "加入後的擁擠度 {n}%", "追加後の混雑度 {n}%", "추가 시 혼잡도 {n}%", "Congestion after adding: {n}%"],
+    removeBenefit: ["关闭后其他频道改善 {n}%", "關閉後其他頻道改善 {n}%", "停止した場合の他局の改善 {n}%", "제거 시 다른 채널 개선 {n}%", "Improvement for other channels if removed: {n}%"],
+    calculating: ["正在计算频道提示…", "正在計算頻道提示…", "チャンネルの指標を計算中…", "채널 표시 계산 중…", "Calculating channel indicators…"],
+    analog: ["模拟", "類比", "アナログ", "아날로그", "Analog"],
+    djiNote: [
+      "DJI V1、O3、O4 演示功率固定 +27.5 dBm。发射功率滑块只调整模拟和 HDZero。",
+      "DJI V1、O3、O4 的模擬功率固定為 +27.5 dBm。發射功率滑桿只調整類比和 HDZero。",
+      "DJI V1・O3・O4 のデモ出力は +27.5 dBm 固定です。出力スライダーはアナログと HDZero に適用されます。",
+      "DJI V1·O3·O4의 시뮬레이션 출력은 +27.5 dBm으로 고정됩니다. 출력 슬라이더는 아날로그와 HDZero에 적용됩니다.",
+      "DJI V1, O3 and O4 use a fixed +27.5 dBm in this demo. The power slider applies to analog and HDZero.",
+    ],
+    channelNotes: ["频道数据与地区差异", "頻道資料與地區差異", "チャンネルデータと地域差", "채널 데이터와 지역 차이", "Channel data and regional modes"],
+    recommend: ["多机推荐", "多機推薦", "複数機の推奨配分", "다기체 추천", "Group channel picks"],
+    auto: ["自动调频", "自動調頻", "自動割り当て", "자동 채널 배정", "Auto assign"],
+    preset: ["{n} 机", "{n} 機", "{n} 機", "{n}대", "{n} pilots"],
+    poolNote: [
+      "默认池 R1–R8、E1、F1、F2、F4。手动开过的频段整行解锁，直至重置。",
+      "預設池為 R1–R8、E1、F1、F2、F4。手動開啟過的頻段整列解鎖，直到重設。",
+      "初期候補は R1–R8、E1、F1、F2、F4。手動で有効にした帯域は、その行全体をリセットまで利用できます。",
+      "기본 후보는 R1–R8, E1, F1, F2, F4입니다. 직접 켠 대역은 초기화할 때까지 전체 행이 후보에 포함됩니다.",
+      "Default pool: R1–R8, E1, F1, F2 and F4. Turning on a channel manually unlocks its entire row until reset.",
+    ],
+    poolState: ["已解锁 {bands} · 候选 {n} 项", "已解鎖 {bands} · 候選 {n} 項", "解放済み {bands} · 候補 {n} 件", "해제 {bands} · 후보 {n}개", "Unlocked {bands} · {n} candidates"],
+    autoHelp: [
+      "按当前频道数重新排频，范围 2～8 机。空桌按 4 机。",
+      "按目前頻道數重新排頻，範圍為 2～8 機。未開頻道時按 4 機。",
+      "現在の機数を 2～8 機の範囲で再配分します。空の場合は 4 機です。",
+      "현재 채널 수를 2~8대 범위에서 다시 배정합니다. 비어 있으면 4대 기준입니다.",
+      "Reassign the current group size, from 2 to 8 pilots. Use 4 when the table is empty.",
+    ],
+    report: ["冲突报告", "衝突報告", "干渉レポート", "간섭 보고서", "Conflict report"],
+    rows: ["{n} 条", "{n} 筆", "{n} 件", "{n}건", "{n} entries"],
+    noConflict: [
+      "当前模型下没有达到报告门限的互调或邻道冲突。",
+      "目前模型下沒有達到報告門檻的互調或鄰道衝突。",
+      "現在のモデルで報告基準を超えた相互変調や隣接干渉はありません。",
+      "현재 모델에서 보고 기준을 넘는 상호변조나 인접 채널 충돌이 없습니다.",
+      "No intermodulation or adjacent conflicts reach the reporting threshold in this setup.",
+    ],
+    hitDetail: [
+      "落在 {ch} 附近 · 频差 {delta} MHz · IM{order} · 约 {level} dBm",
+      "落在 {ch} 附近 · 頻差 {delta} MHz · IM{order} · 約 {level} dBm",
+      "{ch} への影響 · 周波数差 {delta} MHz · IM{order} · 約 {level} dBm",
+      "{ch} 인근 · 주파수 차이 {delta} MHz · IM{order} · 약 {level} dBm",
+      "Hits near {ch} · {delta} MHz offset · IM{order} · approx. {level} dBm",
+    ],
+    merged: ["{n} 个同频产物叠加", "{n} 個同頻產物疊加", "同一周波数の {n} 成分を合算", "동일 주파수 성분 {n}개 합산", "{n} products at the same frequency"],
+    adjacent: [
+      "邻道挤压 · 中心频差 {delta} MHz",
+      "鄰道擠壓 · 中心頻差 {delta} MHz",
+      "隣接干渉 · 中心周波数差 {delta} MHz",
+      "인접 채널 간섭 · 중심 간격 {delta} MHz",
+      "Adjacent interference · {delta} MHz between centers",
+    ],
+    coincident: ["同中心频率 · {f} MHz", "中心頻率相同 · {f} MHz", "同じ中心周波数 · {f} MHz", "동일 중심 주파수 · {f} MHz", "Same center frequency · {f} MHz"],
+    more: ["还有 {n} 条，点击展开全部", "還有 {n} 筆，展開全部", "残り {n} 件をすべて表示", "남은 {n}건 모두 보기", "Show all · {n} more"],
+    collapse: ["收起", "收合", "折りたたむ", "접기", "Collapse"],
+    reportNav: ["冲突报告导航", "衝突報告導覽", "干渉レポート内の移動", "간섭 보고서 이동", "Conflict report navigation"],
+    reportTop: ["回到顶部", "回到頂部", "先頭へ", "맨 위로", "Report top"],
+    reportBottom: ["到底部", "到底部", "末尾へ", "맨 아래로", "Report bottom"],
+    warning: [
+      "开发者不建议你这样做 —— 肯定会互相串得没边的",
+      "開發者不建議你這樣做 —— 肯定會互相串得沒邊",
+      "開発者はお勧めしません。この数では相互に強く干渉します",
+      "개발자는 권장하지 않습니다. 채널끼리 심하게 간섭할 수 있습니다",
+      "The developer advises against this. Expect a lot of interference.",
+    ],
+    warningCount: ["当前 {n} 个频点同时在飞", "目前有 {n} 個頻點同時在飛", "現在 {n} チャンネルが送信中", "현재 {n}개 채널이 송신 중", "{n} channels are on air"],
+    gotIt: ["我已了解", "我已了解", "了解しました", "확인했습니다", "Got it"],
+    confirmTitle: ["确定要开第 {n} 个频点吗？", "確定要開第 {n} 個頻點嗎？", "{n} 個目のチャンネルを有効にしますか？", "{n}번째 채널을 켤까요?", "Turn on channel number {n}?"],
+    confirmCopy: [
+      "6 个已经是正常使用的天花板。再往上加，互调产物会把整张表染红，没有一架能飞。",
+      "6 個已經是正常使用的天花板。再往上加，互調產物會把整張表染紅，沒有一架能飛。",
+      "通常の運用では 6 機ほどが目安です。それ以上を追加すると、相互変調で表全体が赤くなり、飛行に使える映像が失われます。",
+      "일반적인 운용에서는 6대 정도가 한계입니다. 더 추가하면 상호변조로 표 전체가 빨개지고 비행에 쓸 영상이 사라질 수 있습니다.",
+      "Six is already the usual practical limit here. Adding more can turn the table red with intermodulation and leave everyone without usable video.",
+    ],
+    cancel: ["算了", "算了", "やめる", "취소", "Cancel"],
+    confirmAdd: ["确定，加上", "確定，加上", "追加する", "채널 추가", "Add channel"],
+    allTitle: ["全部 {n} 个频点已开启", "全部 {n} 個頻點已開啟", "全 {n} チャンネルが送信中", "전체 {n}개 채널이 켜졌습니다", "All {n} channel entries are on"],
+    allCopy: [
+      "你已经不是在飞穿越机了 —— 你把整条 5.8G 频段按在地上来回摩擦",
+      "你已經不是在飛穿越機了 —— 你把整條 5.8G 頻段按在地上來回摩擦",
+      "5.8 GHz 帯まるごと巻き込む、とんでもないフライトになりました",
+      "5.8 GHz 대역 전체를 뒤흔드는 비행이 됐습니다",
+      "The entire 5.8 GHz band just went along for the ride",
+    ],
+    principle: ["干扰原理", "干擾原理", "干渉の仕組み", "간섭 원리", "How it works"],
+    articleTitle: [
+      "FPV一起飞的干扰是怎么产生的",
+      "FPV 一起飛的干擾是怎麼產生的",
+      "FPV の同時飛行で干渉が起きる仕組み",
+      "FPV 동시 비행에서 간섭이 생기는 원리",
+      "How interference happens when FPV quads fly together",
+    ],
+    modelNotes: ["模型参数", "模型參數", "モデルの設定値", "모델 설정값", "Model parameters"],
+    readme: ["更新日志 / README", "更新日誌 / README", "変更履歴 / README", "변경 이력 / README", "Changelog / README"],
+    sourceTitle: ["数据参考", "資料參考", "データの出典", "데이터 출처", "Data references"],
+    estimator: ["接收机预设", "接收機預設", "受信機のプリセット", "수신기 프리셋", "Receiver preset"],
+    lower: ["下限", "下限", "下限", "하한", "Lower"],
+    upper: ["上限", "上限", "上限", "상한", "Upper"],
+    rolloff: ["两端余量", "兩端餘裕", "上下端の余裕", "상하단 여유", "Weak / strong margin"],
+    footer: [
+      "FPV 图传互调教学模拟 · 电平与画质为估算",
+      "FPV 圖傳互調教學模擬 · 電平及畫質為估算",
+      "FPV 相互変調の学習用モデル · 信号レベルと画質は推定値",
+      "FPV 상호변조 학습용 시뮬레이터 · 레벨과 화질은 추정치",
+      "FPV intermodulation demo · signal levels and picture quality are estimated",
+    ],
+    backTop: ["回到页面顶部", "回到頁面頂部", "ページの先頭へ", "페이지 맨 위로", "Back to page top"],
+    creditBy: ["由", "由", "", "", "Co-developed by "],
+    creditAnd: ["与", "與", " と ", " 및 ", " and "],
+    creditEnd: ["联合开发。", "聯合開發。", " が共同開発。", " 공동 개발.", "."],
+    thanksFor: ["感谢", "感謝", "", "", "Thanks to "],
+    thanksEnd: ["的支持。", "的支持。", " のサポートに感謝します。", "의 지원에 감사드립니다.", " for the support."],
+  };
+
+  const GUIDE = [
+    {
+      title: ["鬼影频道从哪里来", "鬼影頻道從哪裡來", "ゴーストチャンネルが生まれる理由", "고스트 채널이 생기는 이유", "Where ghost channels come from"],
+      body: [
+        "两个图传信号同时进入非线性的接收前端时，会混出新的频率。R1 是 5658 MHz，R2 是 5695 MHz，两者的产物 2 × 5695 − 5658 正好是 5732 MHz，也就是 R3。打开 R3 就能在报告里看到这条命中。",
+        "兩個圖傳訊號同時進入非線性的接收前端時，會混出新的頻率。R1 為 5658 MHz，R2 為 5695 MHz，產物 2 × 5695 − 5658 正好是 5732 MHz，也就是 R3。開啟 R3 就能在報告看到這筆命中。",
+        "二つの映像信号が非線形な受信フロントエンドに入ると、新しい周波数成分が生まれます。R1 は 5658 MHz、R2 は 5695 MHz。2 × 5695 − 5658 は R3 と同じ 5732 MHz です。R3 を有効にするとレポートに現れます。",
+        "두 영상 신호가 비선형 수신 프런트엔드에 동시에 들어오면 새로운 주파수가 생깁니다. R1은 5658 MHz, R2는 5695 MHz입니다. 2 × 5695 − 5658은 R3와 같은 5732 MHz입니다. R3를 켜면 보고서에서 확인할 수 있습니다.",
+        "Two signals entering a nonlinear receiver can create new frequencies. R1 is 5658 MHz and R2 is 5695 MHz. Their product, 2 × 5695 − 5658, lands at 5732 MHz, exactly on R3. Turn on R3 to see the hit in the report.",
+      ],
+    },
+    {
+      title: ["三阶、五阶和七阶", "三階、五階與七階", "3 次・5 次・7 次の相互変調", "3차·5차·7차 상호변조", "Third, fifth and seventh orders"],
+      body: [
+        "双音近载波产物分别是 2f₁−f₂、3f₁−2f₂、4f₁−3f₂，交换两个输入还会得到另一侧的产物。阶数是两项系数的和。频谱上点击一个载波，就能沿三条虚线看它参与生成的产物。",
+        "雙音近載波產物分別為 2f₁−f₂、3f₁−2f₂、4f₁−3f₂，交換兩個輸入會得到另一側的產物。階數為兩項係數的總和。點選頻譜中的載波，可沿三條虛線觀察它參與產生的產物。",
+        "搬送波近傍の二信号相互変調積は 2f₁−f₂、3f₁−2f₂、4f₁−3f₂ です。入力を入れ替えると反対側にも現れます。次数は二つの係数の和です。搬送波を選び、三本の破線でその成分を確認できます。",
+        "반송파 근처의 두 신호 상호변조 성분은 2f₁−f₂, 3f₁−2f₂, 4f₁−3f₂입니다. 두 입력을 바꾸면 반대쪽 성분이 생깁니다. 차수는 두 계수의 합입니다. 반송파를 선택하면 차수별 점선으로 성분을 볼 수 있습니다.",
+        "The nearby two-tone products are 2f₁−f₂, 3f₁−2f₂ and 4f₁−3f₂. Swapping the inputs gives the products on the other side. The coefficients add up to the order. Select a carrier to trace its products on the dashed curves.",
+      ],
+    },
+    {
+      title: ["等差频点陷阱", "等差頻點陷阱", "等間隔チャンネルの落とし穴", "등간격 채널의 함정", "The equal-spacing trap"],
+      body: [
+        "三个频点 a、b、c 等间隔时，2b−a＝c。R1/R3/R5/R7 虽隔 74 MHz，仍有 4 条双音三阶中心命中。试试 R1/R2/R4/R5，这组没有三阶中心命中，邻道和高阶仍需看报告。Lowband 的 L1/L2/L3 同理。",
+        "三個頻點 a、b、c 等間隔時，2b−a＝c。R1/R3/R5/R7 雖相隔 74 MHz，仍有 4 筆雙音三階中心命中。R1/R2/R4/R5 沒有三階中心命中，鄰道與高階仍可查看報告。Lowband 的 L1/L2/L3 同理。",
+        "a、b、c が等間隔なら 2b−a＝c です。R1/R3/R5/R7 は 74 MHz 間隔でも三次積が中心に 4 件当たります。R1/R2/R4/R5 では三次の中心一致は 0 件です。隣接や高次成分はレポートで確認できます。Lowband の L1/L2/L3 でも同じ関係が成り立ちます。",
+        "a, b, c가 등간격이면 2b−a＝c입니다. R1/R3/R5/R7은 74 MHz씩 떨어져도 3차 성분이 중심에 4건 겹칩니다. R1/R2/R4/R5는 3차 중심 충돌이 없으며 인접·고차 간섭은 보고서에서 확인할 수 있습니다. Lowband의 L1/L2/L3에도 같은 원리가 적용됩니다.",
+        "For equal spacing, 2b−a = c. R1/R3/R5/R7 are 74 MHz apart and still produce four exact third-order hits. R1/R2/R4/R5 has no exact third-order center hits. Check the report for adjacent or higher-order products. L1/L2/L3 shows the same pattern on Lowband.",
+      ],
+    },
+    {
+      title: ["开大功率会发生什么", "拉高功率會發生什麼", "出力を上げるとどうなるか", "송신 출력을 올리면", "What more power does"],
+      body: [
+        "两路输入都提高 1 dB 时，在线性外推区内三阶产物约提高 3 dB，载干比可能恶化。接收电平太低会失锁，太高会使前端过载。接收读数标出当前限制画质的一项。",
+        "兩路輸入都提高 1 dB 時，在外推區內三階產物約提高 3 dB，載干比可能惡化。接收電平太低會失鎖，太高會令前端過載。接收讀數標示目前限制畫質的一項。",
+        "二つの入力をそれぞれ 1 dB 上げると、外挿範囲では三次積が約 3 dB 増え、C/I が悪化することがあります。受信が弱すぎれば同期外れ、強すぎれば受信機の過負荷が生じます。受信情報から現在の制約を確認できます。",
+        "두 입력을 각각 1 dB 올리면 외삽 범위에서 3차 성분은 약 3 dB 증가해 C/I가 나빠질 수 있습니다. 신호가 너무 약하면 동기를 잃고 너무 강하면 수신기가 과부하됩니다. 수신 정보에서 화질을 제한하는 항목을 확인할 수 있습니다.",
+        "Within the extrapolation range, raising both inputs by 1 dB raises the third-order product by about 3 dB. The carrier-to-interference ratio can get worse. Very weak signals can lose lock, while very strong signals can overload the receiver. Each reading shows the current bottleneck.",
+      ],
+    },
+    {
+      title: ["同飞排频", "同飛排頻", "同時飛行の周波数配分", "동시 비행 채널 배정", "Assigning channels for a group flight"],
+      body: [
+        "先看设备支持的频道和当地模式，排除同中心频率和带宽过于重叠的组合。检查有没有等差三元组，再对照报告看产物强弱。低功率分别确认每副眼镜的画面，随后按实际队形一起复核。",
+        "先查看裝置支援的頻道和所在地區模式，避開中心頻率相同或頻寬過度重疊的組合。檢查等差三元組，再參考報告查看產物強弱。先以低功率逐一確認眼鏡畫面，再依實際隊形一起複核。",
+        "機材の対応チャンネルと地域モードを確認し、中心が同じ組み合わせや帯域が大きく重なる組み合わせを避けます。等間隔の三局を探し、レポートで影響の強さを確認します。低出力で各ゴーグルの映像を確認し、実際の配置でも確認します。",
+        "장비의 지원 채널과 지역 모드를 확인한 뒤 중심 주파수가 같거나 대역폭이 많이 겹치는 조합을 피합니다. 등간격 세 채널이 있는지 보고 보고서에서 성분의 세기를 비교합니다. 낮은 출력으로 각 고글의 화면을 확인하고 실제 배치에서 다시 확인합니다.",
+        "Check each device’s channels and regional modes. Avoid identical centers and substantial bandwidth overlap. Look for equal-spacing triples and compare product levels in the report. Check each goggle at low power, then repeat with the actual group layout.",
+      ],
+    },
+    {
+      title: ["模型边界", "模型邊界", "モデルの範囲", "모델 범위", "Model limits"],
+      body: [
+        "这里用自由空间损耗、双音互调和简化接收窗口做教学。频谱裙边与画质为示意，IIP3 是外推的交点。实际结果还受天线极化、遮挡、反射、AGC、滤波和不同设备的调制方式影响。",
+        "這裡用自由空間損耗、雙音互調及簡化接收視窗教學。頻譜裙邊與畫質為示意，IIP3 是外推的交點。實際結果也受天線極化、遮擋、反射、AGC、濾波及各裝置調變方式影響。",
+        "自由空間伝搬損失、二信号相互変調、簡易な受信範囲を使った学習用モデルです。スペクトラムの裾と画質は概算です。IIP3 は外挿した交点です。実際の結果には偏波、遮蔽、反射、AGC、フィルター、変調方式も影響します。",
+        "자유공간 경로 손실, 두 신호 상호변조 및 단순화한 수신 범위를 사용하는 학습용 모델입니다. 스펙트럼의 가장자리와 화질은 근삿값이며 IIP3는 외삽 교점입니다. 실제 결과는 편파, 차폐, 반사, AGC, 필터, 장비의 변조 방식에도 영향을 받습니다.",
+        "The demo uses free-space path loss, two-tone intermodulation and simplified receiver windows. Spectrum skirts and picture quality are illustrative. IIP3 is an extrapolated intercept. Real results also depend on polarization, obstructions, reflections, AGC, filters and the device’s modulation.",
+      ],
+    },
+  ];
+
+  const CHANNEL_NOTES = [
+    [
+      "模拟 A/B/E/F/R 采用常见频道表。E5–E8 采用 Boscam 32CH 表（5885、5905、5925、5945 MHz），以设备菜单为准。R7 与 F8 同为 5880 MHz。",
+      "類比 A/B/E/F/R 採用常見頻道表。E5–E8 採用 Boscam 32CH 表（5885、5905、5925、5945 MHz），以裝置選單為準。R7 和 F8 同為 5880 MHz。",
+      "アナログ A/B/E/F/R は一般的な周波数表を使用します。E5–E8 は Boscam 32CH の 5885、5905、5925、5945 MHz です。機材のメニューをご確認ください。R7 と F8 は共に 5880 MHz です。",
+      "아날로그 A/B/E/F/R은 널리 쓰이는 채널 표를 따릅니다. E5–E8은 Boscam 32CH의 5885, 5905, 5925, 5945 MHz입니다. 장비 메뉴를 확인하세요. R7과 F8은 모두 5880 MHz입니다.",
+      "Analog A/B/E/F/R use the common channel chart. E5–E8 use the Boscam 32CH values of 5885, 5905, 5925 and 5945 MHz. Check the device menu for variants. R7 and F8 both use 5880 MHz.",
+    ],
+    [
+      "HDZero L1–L8 采用官方 Lowband 中心频率，需要设备支持并选用 Lowband。推荐池的 12 个 5.8 GHz 频道也是 HDZero 眼镜支持的频道，本表用模拟带宽预设计算这些共用频点。带宽近似为 A 段 16 MHz、其余模拟和 L 段 20 MHz。",
+      "HDZero L1–L8 採用官方 Lowband 中心頻率，需要裝置支援並選用 Lowband。推薦池的 12 個 5.8 GHz 頻道也為 HDZero 眼鏡所支援，本表以類比頻寬預設計算這些共用頻點。頻寬近似為 A 段 16 MHz，其餘類比和 L 段 20 MHz。",
+      "HDZero L1–L8 は公式の Lowband 中心周波数です。対応機材で Lowband を選ぶ必要があります。初期候補の 5.8 GHz 12 局は HDZero ゴーグルにも対応し、この表では共用周波数をアナログの帯域幅で計算します。A 帯は 16 MHz、他のアナログ帯と L 帯は 20 MHz の近似です。",
+      "HDZero L1–L8은 공식 Lowband 중심 주파수를 따릅니다. 지원 장비에서 Lowband를 선택해야 합니다. 기본 후보의 5.8 GHz 채널 12개는 HDZero 고글에서도 지원하며, 이 표에서는 공용 주파수에 아날로그 대역폭을 적용합니다. A 대역은 16 MHz, 나머지 아날로그 및 L 대역은 20 MHz로 근사합니다.",
+      "HDZero L1–L8 use the official Lowband centers and require Lowband-capable equipment. HDZero goggles also support the twelve 5.8 GHz channels in the default pool. This table models those shared frequencies as analog. Approximate widths are 16 MHz on Band A and 20 MHz on other analog bands and Lowband.",
+    ],
+    [
+      "DJI V1 行按 FCC 机内编号，8 号是 5839 MHz。CE/SRRC 的 1、2、3、8 号分别是 5735、5770、5805、5839 MHz。MIC 的 1、2、8 号分别是 5660、5700、5745 MHz。V1 在演示中按 20 MHz 近似。",
+      "DJI V1 列依 FCC 機內編號，8 號為 5839 MHz。CE/SRRC 的 1、2、3、8 號依序為 5735、5770、5805、5839 MHz。MIC 的 1、2、8 號依序為 5660、5700、5745 MHz。V1 在模擬中以 20 MHz 近似。",
+      "DJI V1 行の番号は FCC の機器表示に合わせています。8 番は 5839 MHz です。CE/SRRC の 1、2、3、8 番は 5735、5770、5805、5839 MHz、MIC の 1、2、8 番は 5660、5700、5745 MHz です。V1 のデモ幅は 20 MHz です。",
+      "DJI V1 행은 FCC 장비 번호를 사용하며 8번은 5839 MHz입니다. CE/SRRC의 1, 2, 3, 8번은 각각 5735, 5770, 5805, 5839 MHz이며 MIC의 1, 2, 8번은 5660, 5700, 5745 MHz입니다. V1은 20 MHz로 근사합니다.",
+      "The DJI V1 row follows FCC device numbering, with channel 8 at 5839 MHz. CE/SRRC channels 1, 2, 3 and 8 are 5735, 5770, 5805 and 5839 MHz. In MIC mode, channels 1, 2 and 8 are 5660, 5700 and 5745 MHz. The demo uses a 20 MHz V1 preset.",
+    ],
+    [
+      "O3、O4 的 1～3 号分别按各代的 20 MHz 中心频率，10 MHz 模式共用这三组中心。标为「40M」的按钮用 5794.5 MHz、40 MHz。O4 搭配 Goggles 3/N3 时支持同中心的 60 MHz 模式。实际可用模式和功率以设备、固件和地区为准。",
+      "O3、O4 的 1～3 號依各代的 20 MHz 中心頻率，10 MHz 模式共用這三組中心。「40M」按鈕使用 5794.5 MHz、40 MHz。O4 搭配 Goggles 3/N3 時支援相同中心的 60 MHz 模式。可用模式和功率依裝置、韌體及地區而定。",
+      "O3・O4 の 1〜3 番は各世代の 20 MHz モードの中心で、10 MHz モードも同じ中心です。「40M」は 5794.5 MHz、幅 40 MHz です。O4 と Goggles 3/N3 の組み合わせでは同じ中心の 60 MHz モードも利用できます。使用可能なモードと出力は機材・ファームウェア・地域によります。",
+      "O3와 O4의 1~3번은 각 세대의 20 MHz 중심 주파수이며 10 MHz 모드도 같은 중심을 사용합니다. ‘40M’은 5794.5 MHz, 폭 40 MHz입니다. O4와 Goggles 3/N3 조합은 같은 중심에서 60 MHz를 지원합니다. 모드와 출력은 장비, 펌웨어 및 지역에 따라 달라집니다.",
+      "O3 and O4 slots 1–3 use each generation’s 20 MHz centers, shared with its 10 MHz mode. The 40M slot uses 40 MHz at 5794.5 MHz. O4 with Goggles 3/N3 also supports 60 MHz at that center. Available modes and power depend on the device, firmware and region.",
+    ],
+  ];
+
+  const MODEL_NOTES = [
+    [
+      "默认接收距离以队形正前方 6 m 为基准。8 机以内一字排开，超过 8 机按方阵排布，行列间距均为 2 m。RushFPV 樱桃 2 代垂直安装预设的 TX +2.5 dBi 和 RX +2 dBi 是教学模型参数。",
+      "預設接收距離以隊形正前方 6 m 為基準。8 機以內一字排開，超過 8 機採方陣，行列間距皆為 2 m。RushFPV 櫻桃 2 代垂直安裝預設的 TX +2.5 dBi 和 RX +2 dBi 是教學模型參數。",
+      "受信機は編隊の正面 6 m を基準に配置します。8 機までは横一列、9 機以上は方形に並べ、間隔は縦横 2 m です。垂直設置の RushFPV Cherry II のプリセットは TX +2.5 dBi と RX +2 dBi の学習用設定です。",
+      "수신기는 편대 정면 6 m를 기준으로 합니다. 8대 이하는 일렬로, 9대 이상은 격자로 배치하며 행과 열 간격은 2 m입니다. 수직으로 장착한 RushFPV Cherry II의 TX +2.5 dBi 및 RX +2 dBi는 교육용 설정값입니다.",
+      "The receiver starts 6 m in front of the formation. Up to eight aircraft form a line, and larger groups form a grid with 2 m spacing. The upright RushFPV Cherry II preset uses +2.5 dBi TX and +2 dBi RX as teaching parameters.",
+    ],
+    [
+      "接收强度按校准后的自由空间路径损耗估算。5800 MHz、6 m、25 mW 时，自动读数以 −58 dBm 为基准。手动滑块覆盖每路到达电平。IIP3 固定 −30 dBm，互调产物加 15 dB 实飞修正，并以最强载波为上限。五阶、七阶沿用同一截点外推，仅用于演示。",
+      "接收強度採校準後的自由空間路徑損耗估算。5800 MHz、6 m、25 mW 時，自動讀數以 −58 dBm 為基準。手動滑桿覆寫各路到達電平。IIP3 固定為 −30 dBm，互調產物加 15 dB 實飛修正，以最強載波為上限。五階、七階沿用同一截點外推，僅供示意。",
+      "受信レベルは校正した自由空間伝搬損失で推定します。5800 MHz、6 m、25 mW での基準受信レベルは −58 dBm です。手動スライダーで各入力を上書きできます。IIP3 は −30 dBm に固定し、相互変調積に +15 dB を加え、最大搬送波レベルで制限します。5 次と 7 次は学習用に同じ交点から外挿します。",
+      "수신 레벨은 보정된 자유공간 경로 손실로 추정합니다. 5800 MHz, 6 m, 25 mW에서 기준 수신 레벨은 −58 dBm입니다. 수동 슬라이더로 각 도달 레벨을 덮어쓸 수 있습니다. IIP3는 −30 dBm으로 고정하고 성분에 +15 dB를 더한 뒤 가장 강한 반송파 전력으로 제한합니다. 5차와 7차는 시연을 위해 같은 교점을 사용해 외삽합니다.",
+      "Receive levels use calibrated free-space path loss. The reference level is −58 dBm at 5800 MHz, 6 m and 25 mW. The manual slider overrides each arrival level. IIP3 is fixed at −30 dBm. Each product gets a +15 dB flight adjustment and is capped at the strongest carrier. Fifth- and seventh-order levels reuse the same intercept for illustration.",
+    ],
+    [
+      "接收窗口和两端余量为画质模型的工程估计。Skyzone SteadyView V3.3 公布的灵敏度为 −98 ± 1 dBm，本模拟的可用画质模型采用 −95 dBm 下限。HDZero、DJI 的窗口和所有过载上限用作演示。",
+      "接收視窗與兩端餘裕為畫質模型的工程估計。Skyzone SteadyView V3.3 公布的靈敏度為 −98 ± 1 dBm，本模擬的可用畫質模型採 −95 dBm 下限。HDZero、DJI 的視窗以及所有過載上限用於教學示意。",
+      "受信範囲と上下端の余裕は画質モデル用の推定値です。Skyzone SteadyView V3.3 の公称感度は −98 ± 1 dBm で、本モデルの画質下限は −95 dBm です。HDZero、DJI の範囲と過負荷上限は学習用の設定値です。",
+      "수신 범위와 상하단 여유는 화질 모델의 공학적 추정치입니다. Skyzone SteadyView V3.3의 공개 감도는 −98 ± 1 dBm이며 이 시뮬레이터는 사용 가능 화질에 −95 dBm 하한을 사용합니다. HDZero와 DJI의 범위 및 모든 과부하 상한은 시연용입니다.",
+      "Receiver windows and edge margins are engineering estimates for picture quality. Skyzone lists −98 ± 1 dBm sensitivity for SteadyView V3.3. The analog model uses a −95 dBm picture-quality floor. HDZero and DJI windows and all overload bounds are demo values.",
+    ],
+    [
+      "报告列出中心靠近受影响频道、合并电平高于 −125 dBm 且单组载干比低于 50 dB 的互调产物。接收画质用功率叠加和渐变滤波估算，便于观察相邻频点及弱干扰的连续变化。",
+      "報告列出中心靠近受影響頻道、合併電平高於 −125 dBm 且單組載干比低於 50 dB 的互調產物。接收畫質用功率疊加和漸變濾波估算，可觀察鄰近頻點與微弱干擾的連續變化。",
+      "レポートには対象へ近接する成分のうち、合算レベルが −125 dBm を超え、個別の C/I が 50 dB 未満のものを表示します。画質は電力加算と緩やかなフィルターで推定します。",
+      "보고서에는 피해 채널 중심에 가깝고 합산 레벨이 −125 dBm 초과이며 개별 C/I가 50 dB 미만인 성분이 표시됩니다. 화질은 전력 합산과 부드러운 필터 응답으로 추정합니다.",
+      "The report shows nearby product groups above −125 dBm with individual C/I below 50 dB. Picture quality uses linear power sums and smooth filtering so changes near a channel edge remain visible.",
+    ],
+  ];
+
+  const README = [
+    [
+      "本次重写使用一个独立 HTML，样式、脚本和频道数据全部内嵌。Windows 上双击即可使用。",
+      "本次重寫使用一個獨立 HTML，樣式、指令碼和頻道資料皆內嵌。在 Windows 上按兩下即可使用。",
+      "今回の書き直しは HTML 1 ファイルです。スタイル、スクリプト、チャンネルデータを内蔵し、Windows でダブルクリックして開けます。",
+      "이번 버전은 단일 HTML로 구성됩니다. 스타일, 스크립트, 채널 데이터가 내장되어 Windows에서 더블 클릭으로 열 수 있습니다.",
+      "This rewrite is a standalone HTML file with embedded styles, script and channel data. Double-click it on Windows to open it.",
+    ],
+    [
+      "快速演示：先看默认 R1/R3，再开启 R2。点频谱中的 R1，观察它参与产生的互调。关闭 R2 或重置可回到起点。",
+      "快速示範：先看預設 R1/R3，再開啟 R2。點選頻譜中的 R1，觀察它參與產生的互調。關閉 R2 或重設即可回到起點。",
+      "試し方：初期状態の R1/R3 に R2 を追加します。スペクトラムで R1 を選び、R1 が関わる積を確認します。R2 をオフにするか初期化すると元に戻ります。",
+      "빠른 시연: 기본 R1/R3 상태에서 R2를 켭니다. 스펙트럼에서 R1을 선택해 R1이 만드는 성분을 확인합니다. R2를 끄거나 초기화하면 돌아갈 수 있습니다.",
+      "Quick demo: start with R1/R3, then turn on R2. Select R1 in the spectrum to trace the products it contributes to. Turn off R2 or reset to return to the starting state.",
+    ],
+    [
+      "本版用频道 ID 区分同频条目与 DJI 频道，保留各互调产物的来源。频道数量由表自动统计。重置恢复仿真参数，语言和主题偏好会保留。",
+      "本版用頻道 ID 區分同頻項目和 DJI 頻道，並保留各互調產物的來源。頻道數由表自動統計。重設會恢復模擬參數並保留語言和主題偏好。",
+      "同一周波数の項目や DJI のチャンネルは内部 ID で区別し、積ごとの発生元を保持します。件数は表から集計します。初期化の際はシミュレーション設定が戻り、言語と表示設定を保持します。",
+      "동일 주파수 항목과 DJI 채널을 내부 ID로 구분하고 각 성분의 출처를 보존합니다. 채널 수는 표에서 계산합니다. 초기화하면 시뮬레이션 값이 돌아가고 언어와 테마는 유지됩니다.",
+      "This version distinguishes shared frequencies and DJI slots by channel ID and retains every product’s contributors. Channel totals come from the table. Reset restores the simulation and keeps language and appearance preferences.",
+    ],
+  ];
+
+  const REFERENCES = [
+    ["HDZero Goggle Operation", "https://docs.hd-zero.com/goggles-operation"],
+    ["Robofusion VT5804 User Manual", "https://docs.robofusion.net/video-transmitters/vt5804-user-manual"],
+    ["DJI Digital FPV System", "https://www.dji.com/support/product/fpv"],
+    ["DJI O3 Air Unit", "https://www.dji.com/support/product/o3-air-unit"],
+    ["DJI O4 Air Unit Series", "https://www.dji.com/o4-air-unit/specs"],
+    ["SKYZONE SteadyView V3.3", "https://www.skyzonefpv.com/products/skyzone-steadyview-rapidmix-receiver-for-fpv-goggles-48ch-5-8ghz-v3-3-hardware"],
+  ];
+  const BANDS = [
+    { id: "R", name: "Raceband", tech: "analog", bw: 20, frequencies: [5658, 5695, 5732, 5769, 5806, 5843, 5880, 5917] },
+    { id: "A", name: "Boscam A", tech: "analog", bw: 16, frequencies: [5865, 5845, 5825, 5805, 5785, 5765, 5745, 5725] },
+    { id: "B", name: "Boscam B", tech: "analog", bw: 20, frequencies: [5733, 5752, 5771, 5790, 5809, 5828, 5847, 5866] },
+    { id: "E", name: "Boscam E", tech: "analog", bw: 20, frequencies: [5705, 5685, 5665, 5645, 5885, 5905, 5925, 5945] },
+    { id: "F", name: "Fat Shark", tech: "analog", bw: 20, frequencies: [5740, 5760, 5780, 5800, 5820, 5840, 5860, 5880] },
+    { id: "L", name: "HDZero Lowband", tech: "hdz", bw: 20, frequencies: [5362, 5399, 5436, 5473, 5510, 5547, 5584, 5621] },
+    { id: "V1", name: "DJI V1 (FCC)", tech: "dji", bw: 20, frequencies: [5660, 5695, 5735, 5770, 5805, 5878, 5914, 5839] },
+    { id: "O3", name: "DJI O3", tech: "dji", bw: 20, wideIndex: 3, frequencies: [5768.5, 5804.5, 5839.5, 5794.5] },
+    { id: "O4", name: "DJI O4", tech: "dji", bw: 20, wideIndex: 3, frequencies: [5768.5, 5789.5, 5814.5, 5794.5] },
+  ];
+  const CHANNELS = [];
+  for (const band of BANDS) {
+    band.channels = band.frequencies.map((f, index) => {
+      const wide = index === band.wideIndex;
+      const number = String(index + 1);
+      const id = band.id + (band.id.length > 1 ? "-" : "") + (wide ? "40" : number);
+      const channel = { id, band, f, bw: wide ? 40 : band.bw, fixed: band.tech === "dji", short: wide ? "40M" : id, rank: CHANNELS.length };
+      CHANNELS.push(channel);
+      return channel;
+    });
+  }
+  const BY_ID = new Map(CHANNELS.map(channel => [channel.id, channel]));
+  const BASE_POOL = new Set(["R1", "R2", "R3", "R4", "R5", "R6", "R7", "R8", "E1", "F1", "F2", "F4"]);
+
+  const POWERS = [1, 25, 100, 200, 400, 1000, 2000, 10000];
+  const DEFAULT_POWER_INDEX = 1;
+  const DEFAULT_RX_DBM = -58;
+  const RX_REFERENCE_MHZ = 5800;
+  const ORDERS = [
+    { order: 3, m: 2, n: 1, dash: [7, 4] },
+    { order: 5, m: 3, n: 2, dash: [4, 3] },
+    { order: 7, m: 4, n: 3, dash: [2, 3] },
+  ];
+  const RECEIVERS = {
+    analog: { low: -95, high: 0, weak: 15, strong: 15 },
+    hdz: { low: -100, high: -10, weak: 8, strong: 12 },
+    dji: { low: -100, high: -15, weak: 8, strong: 12 },
+  };
+  const INITIAL_VIEW = [5558, 6017];
+  const REPORT_LIMIT = 12;
+  const IIP3 = -30;
+  const FLIGHT_ADJUSTMENT = 15;
+  const FIXED_DJI_DBM = 27.5;
+  const CENTER_DISTANCE = 6;
+  const SPACING = 2;
+  const MODEL_GAIN = 4.5;
+  const PRODUCT_FLOOR_MW = 10 ** (-125 / 10);
+
+  const clamp = (value, low, high) => Math.max(low, Math.min(high, value));
+  const toMw = dbm => 10 ** (dbm / 10);
+  const toDbm = mw => 10 * Math.log10(mw);
+  const compareChannels = (a, b) => a.f - b.f || a.rank - b.rank;
+
+  function freeSpaceLoss(frequency, distance) {
+    return 20 * Math.log10(distance) + 20 * Math.log10(frequency) - 27.55;
+  }
+
+  const RX_CALIBRATION_LOSS = toDbm(POWERS[DEFAULT_POWER_INDEX]) + MODEL_GAIN
+    - freeSpaceLoss(RX_REFERENCE_MHZ, CENTER_DISTANCE) - DEFAULT_RX_DBM;
+
+  function autoRx(frequency, distance, transmitDbm) {
+    return transmitDbm + MODEL_GAIN - freeSpaceLoss(frequency, distance) - RX_CALIBRATION_LOSS;
+  }
+
+  function receiverLimit(c, interferenceMw) {
+    const receiver = RECEIVERS[c.channel.band.tech];
+    c.cn = c.rx - receiver.low;
+    c.headroom = receiver.high - c.rx;
+    c.ci = interferenceMw > 0 ? c.rx - toDbm(interferenceMw) : Infinity;
+    const weakScore = Math.max(0, 2 * (c.cn - receiver.weak));
+    const hotScore = Math.max(0, 2 * (c.headroom - receiver.strong));
+    c.quality = Math.max(0, Math.min(weakScore, c.ci, hotScore));
+    c.limit = weakScore <= Math.min(c.ci, hotScore) ? "cn" : c.ci <= hotScore ? "ci" : "headroom";
+    if (c.rx <= receiver.low) {
+      c.grade = "weak";
+      c.limit = "cn";
+    } else if (c.rx >= receiver.high) {
+      c.grade = "over";
+      c.limit = "headroom";
+    } else {
+      const q = c.quality;
+      c.grade = q >= 40 ? "good" : q >= 30 ? "mild" : q >= 20 ? "poor" : q >= 8 ? "tear" : "lost";
+    }
+    const structureRisk = Math.min(1, (c.hitCount + 0.7 * c.adjCount) / 2.5);
+    const qualityRisk = clamp((48 - c.quality) / 28, 0, 1);
+    c.severity = 0.65 * structureRisk + 0.35 * qualityRisk;
+  }
+
+  function buildCarriers(ids, settings, detail) {
+    const ordered = Array.from(ids, id => BY_ID.get(id)).sort(compareChannels);
+    const count = ordered.length;
+    const ncols = count <= 8 ? count : Math.ceil(Math.sqrt(count));
+    return ordered.map((channel, index) => {
+      const row = Math.floor(index / ncols);
+      const rowSize = Math.min(ncols, count - row * ncols);
+      const lateral = (index % ncols - (rowSize - 1) / 2) * SPACING;
+      const distance = Math.hypot(CENTER_DISTANCE + row * SPACING, lateral);
+      const transmitDbm = channel.fixed ? FIXED_DJI_DBM : toDbm(POWERS[settings.powerIndex]);
+      const rx = settings.rxOverride ?? autoRx(channel.f, distance, transmitDbm);
+      const carrier = {
+        channel, slot: index + 1, rx, mw: toMw(rx), distance,
+        hitCount: 0, adjCount: 0,
+      };
+      if (detail) {
+        carrier.hits = [];
+        carrier.neighbors = [];
+      }
+      return carrier;
+    });
+  }
+
+  function groupProducts(carriers, orders, detail, focus) {
+    const groups = new Map();
+    const cap = Math.max(...carriers.map(c => c.rx));
+    // An indicator only needs products near an occupied receiver.
+    const min = detail ? -Infinity : carriers[0].channel.f - 32;
+    const max = detail ? Infinity : carriers[carriers.length - 1].channel.f + 32;
+
+    function add(a, b, model) {
+      const { order, m, n } = model;
+      const f = m * a.channel.f - n * b.channel.f;
+      if (f < min || f > max) return;
+      const level = Math.min(cap, m * a.rx + n * b.rx - (order - 1) * IIP3 + FLIGHT_ADJUSTMENT);
+      const mw = toMw(level);
+      let group = groups.get(f);
+      if (!group) {
+        group = { f, mw: 0 };
+        if (detail) group.products = [];
+        groups.set(f, group);
+      }
+      group.mw += mw;
+      if (detail) {
+        const product = { f, order, m, n, a: a.channel, b: b.channel, level, mw };
+        group.products.push(product);
+        if (!group.lead || level > group.lead.level) group.lead = product;
+      }
+    }
+
+    for (let i = 0; i < carriers.length; i++) {
+      for (let j = i + 1; j < carriers.length; j++) {
+        const a = carriers[i];
+        const b = carriers[j];
+        if (focus && a.channel.id !== focus && b.channel.id !== focus) continue;
+        for (const model of orders) {
+          add(a, b, model);
+          add(b, a, model);
+        }
+      }
+    }
+    return Array.from(groups.values()).sort((a, b) => a.f - b.f);
+  }
+
+  function firstGroupAtOrAfter(groups, frequency) {
+    let left = 0;
+    let right = groups.length;
+    while (left < right) {
+      const mid = (left + right) >>> 1;
+      if (groups[mid].f < frequency) left = mid + 1;
+      else right = mid;
+    }
+    return left;
+  }
+
+  function analyze(ids, settings, { detail = true, focus = null } = {}) {
+    const carriers = buildCarriers(ids, settings, detail);
+    if (!carriers.length) return { carriers, groups: [], peak: 0 };
+    const orders = ORDERS.filter(model => settings.orders.has(model.order));
+    const groups = groupProducts(carriers, orders, detail, focus);
+    let peak = 0;
+
+    for (const carrier of carriers) {
+      const { f, bw, id } = carrier.channel;
+      const edge = Math.max(7, bw / 2 + 2);
+      const tail = edge + 10;
+      let interferenceMw = 0;
+      const start = firstGroupAtOrAfter(groups, f - tail);
+      for (let i = start; i < groups.length && groups[i].f <= f + tail; i++) {
+        const product = groups[i];
+        const delta = Math.abs(product.f - f);
+        const coupling = clamp((tail - delta) / (tail - bw / 2), 0, 1) ** 2;
+        interferenceMw += product.mw * coupling;
+        if (delta <= edge && product.mw > PRODUCT_FLOOR_MW && carrier.mw / product.mw < 100000) {
+          carrier.hitCount++;
+          if (detail) carrier.hits.push({ product, delta });
+        }
+      }
+      for (const other of carriers) {
+        if (other === carrier || (focus && id !== focus && other.channel.id !== focus)) continue;
+        const delta = Math.abs(other.channel.f - f);
+        const reach = (bw + other.channel.bw) / 2 + 4;
+        if (delta >= reach) continue;
+        const coupled = other.mw * ((reach - delta) / reach) ** 2;
+        interferenceMw += coupled;
+        carrier.adjCount++;
+        if (detail) carrier.neighbors.push({ carrier: other, delta, coupled });
+      }
+      receiverLimit(carrier, interferenceMw);
+      peak = Math.max(peak, carrier.severity);
+    }
+    return { carriers, groups, peak };
+  }
+
+  function reportItems(result, focus) {
+    const entries = [];
+    for (const carrier of result.carriers) {
+      if (carrier.channel.id !== focus) {
+        for (const { product, delta } of carrier.hits) {
+          entries.push({
+            kind: "imd", target: carrier.channel, product, delta,
+            score: toDbm(product.mw) - carrier.rx,
+          });
+        }
+      }
+      for (const neighbor of carrier.neighbors) {
+        if (neighbor.carrier.slot <= carrier.slot) continue;
+        entries.push({
+          kind: "adjacent", target: carrier.channel, neighbor: neighbor.carrier.channel, delta: neighbor.delta,
+          score: toDbm(neighbor.coupled) - carrier.rx,
+        });
+      }
+    }
+    entries.sort((a, b) => b.score - a.score || a.delta - b.delta || compareChannels(a.target, b.target));
+    return entries;
+  }
+
+  function evaluateChannel(channel, ids, settings, current) {
+    if (!ids.has(channel.id)) {
+      const simulation = analyze([...ids, channel.id], settings, { detail: false });
+      // The simulation sorts by frequency, so the new channel can land anywhere.
+      const own = simulation.carriers.find(carrier => carrier.channel.id === channel.id);
+      return { risk: own.severity, indicator: own.severity };
+    }
+    let previousPeak = 0;
+    let ownRisk = 0;
+    for (const carrier of current.carriers) {
+      if (carrier.channel.id === channel.id) ownRisk = carrier.severity;
+      else previousPeak = Math.max(previousPeak, carrier.severity);
+    }
+    if (previousPeak === 0) return { risk: ownRisk, indicator: 0 };
+    const rest = [...ids].filter(id => id !== channel.id);
+    const nextPeak = analyze(rest, settings, { detail: false }).peak;
+    return { risk: ownRisk, indicator: clamp(1 - nextPeak / previousPeak, 0, 1) };
+  }
+
+  function channelPool(unlocked) {
+    return CHANNELS.filter(channel => BASE_POOL.has(channel.id) || unlocked.has(channel.band.id));
+  }
+
+  function thirdAndFifthCost(a, b, target) {
+    const reach = Math.max(26, target.bw / 2 + 8);
+    const d31 = Math.abs(2 * a.f - b.f - target.f);
+    const d32 = Math.abs(2 * b.f - a.f - target.f);
+    const d51 = Math.abs(3 * a.f - 2 * b.f - target.f);
+    const d52 = Math.abs(3 * b.f - 2 * a.f - target.f);
+    const exact = Number(d31 === 0) + Number(d32 === 0);
+    return exact * 1000000
+      + Math.max(0, reach - d31) ** 2 + Math.max(0, reach - d32) ** 2
+      + 0.45 * (Math.max(0, reach - d51) ** 2 + Math.max(0, reach - d52) ** 2);
+  }
+
+  function addCost(members, next) {
+    let cost = 0;
+    for (let i = 0; i < members.length; i++) {
+      const a = members[i];
+      const delta = Math.abs(a.f - next.f);
+      if (!delta) return Infinity;
+      const reach = Math.max(30, (a.bw + next.bw) / 2 + 6);
+      cost += 24 * Math.max(0, reach - delta) ** 2;
+      for (let j = 0; j < i; j++) {
+        const b = members[j];
+        cost += thirdAndFifthCost(a, b, next) + thirdAndFifthCost(a, next, b) + thirdAndFifthCost(b, next, a);
+      }
+    }
+    return cost;
+  }
+
+  function recommendChannels(pool, count) {
+    // Search the small default pool exactly. Keep several promising partial sets
+    // per group size when a user has unlocked enough rows to make that impractical.
+    if (pool.length <= 14) {
+      let best = { members: [], cost: Infinity };
+      function visit(start, members, cost) {
+        if (members.length === count) {
+          if (cost < best.cost) best = { members, cost };
+          return;
+        }
+        for (let i = start; i <= pool.length - (count - members.length); i++) {
+          const next = pool[i];
+          const withNext = cost + addCost(members, next);
+          if (withNext < best.cost) visit(i + 1, [...members, next], withNext);
+        }
+      }
+      visit(0, [], 0);
+      return best.members;
+    }
+
+    let retained = [{ members: [], cost: 0 }];
+    for (let size = 1; size <= count; size++) {
+      const candidates = new Map();
+      for (const entry of retained) {
+        for (const next of pool) {
+          const cost = entry.cost + addCost(entry.members, next);
+          if (!Number.isFinite(cost)) continue;
+          const members = [...entry.members, next].sort((a, b) => a.rank - b.rank);
+          const key = members.map(channel => channel.rank).join(",");
+          if (!candidates.has(key)) candidates.set(key, { members, cost });
+        }
+      }
+      retained = Array.from(candidates.values()).sort((a, b) => a.cost - b.cost).slice(0, 28);
+    }
+    return retained[0]?.members ?? [];
+  }
+  const chartCanvas = document.getElementById("chart");
+  const chartContext = chartCanvas.getContext("2d");
+  const chartTargets = [];
+  const PLOT_FLOOR = -130;
+  const PLOT_CEILING = 0;
+
+  function riskColor(value) {
+    const light = document.documentElement.dataset.theme !== "dark";
+    const stops = light ? [[19, 126, 98], [170, 104, 8], [193, 54, 83]]
+      : [[83, 220, 165], [255, 203, 114], [255, 120, 148]];
+    const phase = clamp(value, 0, 1) * 2;
+    const left = Math.min(1, Math.floor(phase));
+    const mixed = stops[left].map((v, i) => Math.round(v + (stops[left + 1][i] - v) * (phase - left)));
+    return "rgb(" + mixed.join(",") + ")";
+  }
+
+  function stampSpectrum(bins, frequency, bandwidth, power, view, risk, severity = 0) {
+    const span = view[1] - view[0];
+    const step = span / (bins.length - 1);
+    const halfWidth = bandwidth / 2;
+    const left = Math.max(0, Math.ceil((frequency - 3.5 * halfWidth - view[0]) / step));
+    const right = Math.min(bins.length - 1, Math.floor((frequency + 3.5 * halfWidth - view[0]) / step));
+    for (let i = left; i <= right; i++) {
+      const offset = Math.abs((view[0] + i * step - frequency) / halfWidth);
+      const weight = Math.exp(-Math.LN2 * offset ** 2.4);
+      bins[i] += power * weight;
+      if (risk) risk[i] = Math.max(risk[i], severity * Math.sqrt(weight));
+    }
+  }
+
+  function spectrumBins(result, view, focused, samples) {
+    const overall = new Float64Array(samples);
+    const risk = new Float64Array(samples);
+    const splits = focused ? new Map(ORDERS.map(model => [model.order, new Float64Array(samples)])) : null;
+    for (const carrier of result.carriers) {
+      stampSpectrum(overall, carrier.channel.f, carrier.channel.bw, carrier.mw, view, risk, carrier.severity);
+    }
+    for (const group of result.groups) {
+      const congestion = 0.76 * clamp((toDbm(group.mw) + 113) / 72, 0, 1);
+      stampSpectrum(overall, group.f, 18, group.mw, view, risk, congestion);
+      if (!splits) continue;
+      for (const product of group.products) {
+        stampSpectrum(splits.get(product.order), group.f, 18, product.mw, view, null);
+      }
+    }
+    return { overall, risk, splits };
+  }
+
+  function drawSpectrum(result, view, focusId) {
+    const ctx = chartContext;
+    if (!ctx) return;
+    const width = chartCanvas.clientWidth;
+    const height = chartCanvas.clientHeight;
+    if (width < 60 || height < 60) return;
+    const ratio = Math.min(window.devicePixelRatio || 1, 2.5);
+    const realWidth = Math.round(width * ratio);
+    const realHeight = Math.round(height * ratio);
+    if (chartCanvas.width !== realWidth) chartCanvas.width = realWidth;
+    if (chartCanvas.height !== realHeight) chartCanvas.height = realHeight;
+    ctx.setTransform(ratio, 0, 0, ratio, 0, 0);
+    ctx.clearRect(0, 0, width, height);
+
+    const style = getComputedStyle(document.documentElement);
+    const css = name => style.getPropertyValue(name).trim();
+    const left = 43;
+    const right = width - 12;
+    const top = focusId ? 43 : 24;
+    const bottom = height - 32;
+    const plotWidth = right - left;
+    const span = view[1] - view[0];
+    const xAt = frequency => left + (frequency - view[0]) * plotWidth / span;
+    const yAt = dbm => bottom - (clamp(dbm, PLOT_FLOOR, PLOT_CEILING) - PLOT_FLOOR) * (bottom - top) / (PLOT_CEILING - PLOT_FLOOR);
+    const floorMw = toMw(PLOT_FLOOR);
+    const samples = Math.max(230, Math.min(1000, Math.ceil(plotWidth)));
+    const { overall, risk, splits } = spectrumBins(result, view, !!focusId, samples);
+    chartTargets.length = 0;
+
+    ctx.font = '10px "Cascadia Mono", Consolas, monospace';
+    ctx.fillStyle = css("--axis");
+    ctx.textBaseline = "alphabetic";
+    ctx.textAlign = "left";
+    ctx.fillText("dBm", 8, top - 10);
+    ctx.strokeStyle = css("--grid");
+    ctx.lineWidth = 1;
+    for (let level = -120; level <= 0; level += 20) {
+      const y = Math.round(yAt(level)) + 0.5;
+      ctx.beginPath();
+      ctx.moveTo(left, y);
+      ctx.lineTo(right, y);
+      ctx.stroke();
+      ctx.textAlign = "right";
+      ctx.fillText(String(level).replace("-", "−"), left - 7, y + 3);
+    }
+    const density = Math.max(3, Math.min(9, Math.floor(plotWidth / 63)));
+    const steps = [20, 25, 50, 75, 100, 125, 150, 200, 250, 300, 400];
+    const step = steps.find(candidate => candidate >= span / density) || 400;
+    for (let frequency = Math.ceil(view[0] / step) * step; frequency <= view[1]; frequency += step) {
+      const x = Math.round(xAt(frequency)) + 0.5;
+      if (x < left + 10 || x > right - 10) continue;
+      ctx.beginPath();
+      ctx.moveTo(x, top);
+      ctx.lineTo(x, bottom);
+      ctx.stroke();
+      ctx.textAlign = "center";
+      ctx.fillText(frequency, x, bottom + 14);
+    }
+    ctx.beginPath();
+    ctx.moveTo(left + 0.5, top);
+    ctx.lineTo(left + 0.5, bottom + 0.5);
+    ctx.lineTo(right, bottom + 0.5);
+    ctx.stroke();
+    ctx.textAlign = "right";
+    ctx.fillText("MHz", right, height - 4);
+
+    const focusedCarrier = focusId && result.carriers.find(carrier => carrier.channel.id === focusId);
+    if (focusedCarrier) {
+      const x1 = Math.max(left, xAt(focusedCarrier.channel.f - focusedCarrier.channel.bw / 2));
+      const x2 = Math.min(right, xAt(focusedCarrier.channel.f + focusedCarrier.channel.bw / 2));
+      ctx.fillStyle = css("--accent") + "13";
+      ctx.fillRect(x1, top, x2 - x1, bottom - top);
+    }
+
+    ctx.save();
+    ctx.beginPath();
+    ctx.rect(left, top, plotWidth, bottom - top + 1);
+    ctx.clip();
+    const xAtIndex = i => left + i * plotWidth / (samples - 1);
+    const line = new Path2D();
+    for (let i = 0; i < samples; i++) {
+      const x = xAtIndex(i);
+      const y = yAt(toDbm(overall[i] + floorMw));
+      if (i === 0) line.moveTo(x, y);
+      else line.lineTo(x, y);
+    }
+    const fill = new Path2D(line);
+    fill.lineTo(right, bottom);
+    fill.lineTo(left, bottom);
+    fill.closePath();
+    const wash = ctx.createLinearGradient(0, top, 0, bottom);
+    wash.addColorStop(0, css("--accent") + "27");
+    wash.addColorStop(1, css("--accent") + "04");
+    const stroke = ctx.createLinearGradient(left, 0, right, 0);
+    for (let i = 0; i < samples; i += 3) stroke.addColorStop(i / (samples - 1), riskColor(risk[i]));
+    stroke.addColorStop(1, riskColor(risk[samples - 1]));
+    ctx.globalAlpha = focusId ? 0.22 : 1;
+    ctx.fillStyle = wash;
+    ctx.fill(fill);
+    ctx.strokeStyle = stroke;
+    ctx.lineWidth = 2;
+    ctx.stroke(line);
+    ctx.globalAlpha = 1;
+
+    if (splits) {
+      ctx.lineWidth = 1.65;
+      for (const { order, dash } of ORDERS) {
+        const values = splits.get(order);
+        ctx.beginPath();
+        ctx.setLineDash(dash);
+        ctx.strokeStyle = css("--im" + order);
+        let drawing = false;
+        for (let i = 0; i < samples; i++) {
+          if (values[i] <= floorMw * 2) {
+            drawing = false;
+            continue;
+          }
+          const x = xAtIndex(i);
+          const y = yAt(toDbm(values[i]));
+          if (drawing) ctx.lineTo(x, y);
+          else ctx.moveTo(x, y);
+          drawing = true;
+        }
+        ctx.stroke();
+      }
+      ctx.setLineDash([]);
+      for (const group of result.groups) {
+        if (group.f < view[0] || group.f > view[1] || group.mw < floorMw * 7) continue;
+        const x = xAt(group.f);
+        const y = yAt(toDbm(group.mw));
+        const hue = css("--im" + group.lead.order);
+        ctx.strokeStyle = hue;
+        ctx.fillStyle = hue;
+        ctx.lineWidth = 1.7;
+        ctx.beginPath();
+        ctx.moveTo(x, y + 8);
+        ctx.lineTo(x, y);
+        ctx.stroke();
+        ctx.beginPath();
+        ctx.arc(x, y, 2.65, 0, 2 * Math.PI);
+        ctx.fill();
+      }
+    }
+    ctx.restore();
+
+    const labels = [];
+    const paintOrder = focusedCarrier
+      ? [...result.carriers.filter(c => c !== focusedCarrier), focusedCarrier]
+      : result.carriers;
+    for (const carrier of paintOrder) {
+      const { channel } = carrier;
+      const selected = channel.id === focusId;
+      const dimmed = focusId && !selected;
+      const x = xAt(channel.f);
+      const y = yAt(carrier.rx);
+      const hue = selected ? css("--accent") : riskColor(carrier.severity);
+      const target = { id: channel.id, x, y, radius: Math.max(7, Math.min(17, channel.bw * plotWidth / span / 2)) };
+      chartTargets.push(target);
+      ctx.globalAlpha = dimmed ? 0.43 : 1;
+      ctx.fillStyle = hue;
+      ctx.beginPath();
+      ctx.arc(x, y, selected ? 3.8 : 2.8, 0, 2 * Math.PI);
+      ctx.fill();
+      if ((result.carriers.length > 12 && !selected) || x < left || x > right) continue;
+      ctx.font = '600 11px "Cascadia Mono", Consolas, monospace';
+      const caption = channel.id;
+      const labelWidth = ctx.measureText(caption).width + 12;
+      const labelLeft = clamp(x - labelWidth / 2, left, right - labelWidth);
+      const labelHeight = 18;
+      const reference = clamp(y - 33, top + 4, bottom - labelHeight - 5);
+      const choices = [reference, reference + 22, reference - 22, reference + 44];
+      const labelTop = choices.find(candidate =>
+        candidate >= top + 1 && candidate + labelHeight <= bottom &&
+        labels.every(label => labelLeft >= label.right + 3 || labelLeft + labelWidth + 3 <= label.left ||
+          candidate >= label.bottom + 3 || candidate + labelHeight + 3 <= label.top));
+      if (labelTop === undefined) continue;
+      target.label = { left: labelLeft, right: labelLeft + labelWidth, top: labelTop, bottom: labelTop + labelHeight };
+      labels.push(target.label);
+      ctx.strokeStyle = hue;
+      ctx.lineWidth = 1;
+      if (y > labelTop + labelHeight) {
+        ctx.beginPath();
+        ctx.moveTo(x, y - 3);
+        ctx.lineTo(clamp(x, labelLeft + 4, labelLeft + labelWidth - 4), labelTop + labelHeight);
+        ctx.stroke();
+      }
+      ctx.fillStyle = css("--card");
+      ctx.beginPath();
+      ctx.roundRect(labelLeft + 0.5, labelTop + 0.5, labelWidth, labelHeight, 4);
+      ctx.fill();
+      ctx.stroke();
+      ctx.fillStyle = css("--plot-ink");
+      ctx.textAlign = "center";
+      ctx.fillText(caption, labelLeft + labelWidth / 2, labelTop + 12.7);
+    }
+    ctx.globalAlpha = 1;
+  }
+
+  function chartTargetAt(event) {
+    const bounds = chartCanvas.getBoundingClientRect();
+    const x = event.clientX - bounds.left;
+    const y = event.clientY - bounds.top;
+    let nearest = null;
+    let smallest = Infinity;
+    for (let i = chartTargets.length - 1; i >= 0; i--) {
+      const target = chartTargets[i];
+      const box = target.label;
+      if (box && x >= box.left && x <= box.right && y >= box.top && y <= box.bottom) return target.id;
+      const dx = Math.abs(x - target.x);
+      const dy = Math.abs(y - target.y);
+      if (dx <= target.radius && dy <= 18) {
+        const d = dx + dy / 2;
+        if (d < smallest) {
+          smallest = d;
+          nearest = target.id;
+        }
+      }
+    }
+    return nearest;
+  }
+  const $ = id => document.getElementById(id);
+  const media = query => window.matchMedia ? matchMedia(query) : null;
+  const darkPreference = media("(prefers-color-scheme: dark)");
+  const reducedMotion = media("(prefers-reduced-motion: reduce)");
+  const ACCENTS = [
+    ["sky", "#38bdf8"], ["cyan", "#22d3ee"], ["emerald", "#34d399"],
+    ["lime", "#a3e635"], ["amber", "#fbbf24"], ["rose", "#fb7185"], ["violet", "#a78bfa"],
+  ];
+  const themeOptions = [
+    ["system", "themeSystem", "◐"], ["light", "themeLight", "☼"], ["dark", "themeDark", "☾"],
+  ];
+  const storePrefix = "fpv-imd3.";
+  const savedLanguage = readPreference("language");
+  const savedTheme = readPreference("theme");
+  const savedAccent = readPreference("accent");
+  const state = {
+    language: LOCALES.some(locale => locale.id === savedLanguage) ? savedLanguage : LOCALES[0].id,
+    theme: themeOptions.some(([id]) => id === savedTheme) ? savedTheme : "system",
+    accent: ACCENTS.some(([id]) => id === savedAccent) ? savedAccent : ACCENTS[0][0],
+  };
+
+  let generation = 0;
+  let renderQueued = false;
+  let current = null;
+  let indicators = new Map();
+  let pendingChannel = null;
+  let openPicker = null;
+  let scrollAnimation = 0;
+  const channelButtons = new Map();
+  const confirmDialog = $("confirm");
+  const allDialog = $("all-on");
+
+  function readPreference(key) {
+    try { return localStorage.getItem(storePrefix + key); }
+    catch { return null; }
+  }
+
+  function writePreference(key, value) {
+    try { localStorage.setItem(storePrefix + key, value); }
+    catch { /* The current tab can still use the selected preference. */ }
+  }
+
+  function defaults() {
+    state.active = new Set(["R1", "R3"]);
+    state.unlocked = new Set();
+    state.powerIndex = DEFAULT_POWER_INDEX;
+    state.rxOverride = null;
+    state.orders = new Set(ORDERS.map(model => model.order));
+    state.view = [...INITIAL_VIEW];
+    state.focus = null;
+    state.reportExpanded = false;
+    state.warning = false;
+    pendingChannel = null;
+  }
+
+  function local(values) {
+    return values[LOCALES.findIndex(locale => locale.id === state.language)];
+  }
+
+  function t(key, args = {}) {
+    return local(WORDS[key]).replace(/\{(\w+)\}/g, (_, name) => args[name] ?? "");
+  }
+
+  function escapeHtml(value) {
+    return String(value).replace(/[&<>"']/g, match => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[match]);
+  }
+
+  function db(value, digits = 0) {
+    return Number.isFinite(value) ? value.toFixed(digits).replace("-", "−") : "∞";
+  }
+
+  function powerText(mw) {
+    return mw >= 1000 ? mw / 1000 + " W" : mw + " mW";
+  }
+
+  function text(id, value) {
+    $(id).textContent = value;
+  }
+
+  function activeTheme() {
+    if (state.theme !== "system") return state.theme;
+    return darkPreference?.matches ? "dark" : "light";
+  }
+
+  function setAppearance() {
+    const root = document.documentElement;
+    const dark = activeTheme() === "dark";
+    const raw = ACCENTS.find(([id]) => id === state.accent)[1];
+    const component = raw.slice(1).match(/../g).map(part => parseInt(part, 16));
+    const backing = dark ? [245, 252, 255] : [13, 46, 72];
+    const blend = dark ? 0.22 : 0.55;
+    const accent = "#" + component.map((value, i) => Math.round(value * (1 - blend) + backing[i] * blend)
+      .toString(16).padStart(2, "0")).join("");
+    root.dataset.theme = activeTheme();
+    root.style.setProperty("--accent", accent);
+    root.style.setProperty("--accent-raw", raw);
+    document.querySelector('meta[name="theme-color"]').content = dark ? "#101827" : "#edf2f8";
+    for (const model of ORDERS) {
+      const button = document.querySelector('[data-order="' + model.order + '"]');
+      button.setAttribute("aria-label", t("order", { n: model.order }));
+      button.title = button.getAttribute("aria-label");
+    }
+    if (current) {
+      drawCurrent();
+      paintSummary();
+      for (const channel of CHANNELS) paintChannel(channel);
+    }
+  }
+
+  function renderPickers() {
+    const language = LOCALES.find(locale => locale.id === state.language);
+    const [, themeKey, icon] = themeOptions.find(([id]) => id === state.theme);
+    text("language-current", language.label);
+    text("theme-current", t(themeKey));
+    text("theme-icon", icon);
+    text("accent-current", t(state.accent));
+    $("language-button").setAttribute("aria-label", t("language") + " · " + language.label);
+    $("theme-button").setAttribute("aria-label", t("theme") + " · " + t(themeKey));
+    $("accent-button").setAttribute("aria-label", t("accent") + " · " + t(state.accent));
+    $("language-menu").innerHTML = LOCALES.map(locale =>
+      '<button type="button" lang="' + locale.id + '" data-value="' + locale.id + '" aria-pressed="' +
+      (locale.id === state.language) + '">' + escapeHtml(locale.label) + '</button>'
+    ).join("");
+    $("theme-menu").innerHTML = themeOptions.map(([id, key, glyph]) =>
+      '<button type="button" data-value="' + id + '" aria-pressed="' + (id === state.theme) +
+      '"><span class="theme-icon" aria-hidden="true">' + glyph + '</span>' + escapeHtml(t(key)) + '</button>'
+    ).join("");
+    $("accent-menu").innerHTML = ACCENTS.map(([id, raw]) =>
+      '<button type="button" data-value="' + id + '" aria-pressed="' + (id === state.accent) +
+      '"><span class="swatch" aria-hidden="true" style="--swatch:' + raw + '"></span>' + escapeHtml(t(id)) + '</button>'
+    ).join("");
+  }
+
+  function showPicker(picker, focusOptions = false) {
+    if (openPicker) {
+      $(openPicker + "-menu").hidden = true;
+      $(openPicker + "-button").setAttribute("aria-expanded", "false");
+    }
+    openPicker = picker;
+    if (!openPicker) return;
+    const menu = $(picker + "-menu");
+    menu.hidden = false;
+    $(picker + "-button").setAttribute("aria-expanded", "true");
+    if (focusOptions) (menu.querySelector('[aria-pressed="true"]') || menu.firstElementChild)?.focus();
+  }
+
+  function renderReading() {
+    $("guide-body").innerHTML = GUIDE.map(section =>
+      '<section class="guide-block"><h3>' + escapeHtml(local(section.title)) + '</h3><p>' +
+      escapeHtml(local(section.body)) + '</p></section>'
+    ).join("");
+    const paragraph = values => '<p>' + escapeHtml(local(values)) + '</p>';
+    $("channel-note-body").innerHTML = CHANNEL_NOTES.map(paragraph).join("");
+    const header = ["estimator", "lower", "upper", "rolloff"].map(key => '<th scope="col">' + escapeHtml(t(key)) + '</th>').join("");
+    const labels = { analog: t("analog") + " · Skyzone SteadyView", hdz: "HDZero Goggle 2", dji: "DJI Goggles 2/3 · Integra" };
+    const matrixRows = Object.entries(RECEIVERS).map(([key, config]) =>
+      '<tr><th scope="row">' + escapeHtml(labels[key]) + '</th><td>' + db(config.low) + ' dBm</td><td>' +
+      db(config.high) + ' dBm</td><td>' + config.weak + ' / ' + config.strong + ' dB</td></tr>'
+    ).join("");
+    const formulas = '<div class="model-formulas"><code>Pᵣₓ = Pₜₓ + 4.5 − [20 log₁₀(dₘ) + 20 log₁₀(fₘₕᶻ) − 27.55] − ' + RX_CALIBRATION_LOSS.toFixed(1) + ' dB</code>' +
+      '<code>Pᵢₘ = mP₁ + nP₂ − (m+n−1) · IIP3 + 15 dB</code></div>';
+    $("model-note-body").innerHTML = MODEL_NOTES.slice(0, 2).map(paragraph).join("") + formulas + paragraph(MODEL_NOTES[2]) +
+      '<div class="model-matrix"><table><thead><tr>' + header + '</tr></thead><tbody>' + matrixRows +
+      '</tbody></table></div>' + paragraph(MODEL_NOTES[3]);
+    $("readme-body").innerHTML = README.map(paragraph).join("") + '<h3>' + escapeHtml(t("sourceTitle")) + '</h3><ul>' +
+      REFERENCES.map(([label, url]) => '<li>' + escapeHtml(label) + ' · <code class="source-url">' + escapeHtml(url) + '</code></li>').join("") + '</ul>';
+  }
+
+  function renderLanguage() {
+    document.documentElement.lang = state.language;
+    document.title = t("title");
+    for (const element of document.querySelectorAll("[data-text]")) element.textContent = t(element.dataset.text);
+    for (const element of document.querySelectorAll("[data-aria]")) element.setAttribute("aria-label", t(element.dataset.aria));
+    for (const element of document.querySelectorAll("[data-title]")) element.title = t(element.dataset.title);
+    for (const button of $("presets").children) button.textContent = t("preset", { n: button.dataset.count });
+    $("auto").title = t("autoHelp");
+    renderPickers();
+    renderReading();
+    setAppearance();
+    if (current) renderSimulation();
+  }
+
+  function mountChannels() {
+    for (const band of BANDS) {
+      const row = document.createElement("div");
+      row.className = "band-row";
+      row.dataset.band = band.id;
+      const label = document.createElement("div");
+      label.className = "band-label";
+      label.title = band.name;
+      const qualifier = band.id === "L" ? "HDZ" : band.tech === "dji" ? "DJI" : band.name.split(" ")[0];
+      const name = document.createElement("strong");
+      name.textContent = band.id + " · " + qualifier;
+      const limits = document.createElement("small");
+      limits.textContent = Math.min(...band.frequencies) + "–" + Math.max(...band.frequencies);
+      label.append(name, limits);
+      const buttons = document.createElement("div");
+      buttons.className = band.channels.length === 4 ? "band-buttons wide" : "band-buttons";
+      for (const channel of band.channels) {
+        const button = document.createElement("button");
+        button.type = "button";
+        button.className = "channel";
+        button.dataset.ch = channel.id;
+        button.setAttribute("aria-pressed", "false");
+        button.innerHTML = '<span class="channel-code">' + channel.short + '</span><span class="channel-freq">' +
+          channel.f + '</span><span class="channel-dot" aria-hidden="true"></span>';
+        buttons.append(button);
+        channelButtons.set(channel.id, button);
+      }
+      row.append(label, buttons);
+      $("channel-table").append(row);
+    }
+  }
+
+  function paintChannel(channel) {
+    const button = channelButtons.get(channel.id);
+    const on = state.active.has(channel.id);
+    const position = indicators.get(channel.id);
+    button.setAttribute("aria-pressed", String(on));
+    button.classList.toggle("pending", !position);
+    button.style.setProperty("--join", riskColor(position?.risk ?? 0));
+    button.style.setProperty("--indicator", riskColor(position?.indicator ?? 0));
+    const hint = position ? t(on ? "removeBenefit" : "addRisk", { n: Math.round(position.indicator * 100) }) : t("calculating");
+    const title = channel.id + " · " + channel.f + " MHz · " + channel.bw + " MHz · " + hint;
+    button.title = title;
+    button.setAttribute("aria-label", title);
+  }
+
+  function scheduleAnalysis() {
+    generation++;
+    if (renderQueued) return;
+    renderQueued = true;
+    requestAnimationFrame(runAnalysis);
+  }
+
+  function runAnalysis() {
+    renderQueued = false;
+    const version = generation;
+    const ids = new Set(state.active);
+    const settings = { powerIndex: state.powerIndex, rxOverride: state.rxOverride, orders: new Set(state.orders) };
+    const full = analyze(ids, settings);
+    if (state.focus && !ids.has(state.focus)) state.focus = null;
+    for (const { channel } of full.carriers) {
+      state.view[0] = Math.min(state.view[0], channel.f - 100);
+      state.view[1] = Math.max(state.view[1], channel.f + 100);
+    }
+    current = { version, ids, settings, full, allRows: reportItems(full), scoped: null };
+    updateScope();
+    indicators = new Map();
+    if (ids.size <= 10) {
+      for (const channel of CHANNELS) indicators.set(channel.id, evaluateChannel(channel, ids, settings, full));
+    }
+    $("calculating").hidden = ids.size <= 10;
+    renderSimulation();
+    if (ids.size <= 10) return;
+
+    let next = 0;
+    const queue = [...CHANNELS];
+    function computeBatch() {
+      if (version !== generation) return;
+      const start = performance.now();
+      do {
+        const channel = queue[next++];
+        indicators.set(channel.id, evaluateChannel(channel, ids, settings, full));
+        paintChannel(channel);
+      } while (next < queue.length && performance.now() - start < 10);
+      if (next < queue.length) requestAnimationFrame(computeBatch);
+      else $("calculating").hidden = true;
+    }
+    requestAnimationFrame(computeBatch);
+  }
+
+  function updateScope() {
+    current.scoped = state.focus ? analyze(current.ids, current.settings, { focus: state.focus }) : null;
+    current.rows = current.scoped ? reportItems(current.scoped, state.focus) : current.allRows;
+  }
+
+  function drawCurrent() {
+    if (current) drawSpectrum(current.scoped ?? current.full, state.view, state.focus);
+  }
+
+  function paintSummary() {
+    const total = CHANNELS.length;
+    const peak = current.full.peak;
+    const peakPercent = Math.round(peak * 100) + "%";
+    const hue = riskColor(peak);
+    text("active-count", current.full.carriers.length);
+    text("active-total", "/" + total);
+    text("conflict-count", current.allRows.length);
+    text("peak-risk", peakPercent);
+    $("peak-risk").style.color = hue;
+    $("peak-meter").style.width = peakPercent;
+    $("peak-meter").style.background = hue;
+    $("title-dot").style.setProperty("--severity", hue);
+  }
+
+  function paintControls() {
+    const manual = state.rxOverride !== null;
+    const rx = state.rxOverride ?? Math.round(autoRx(RX_REFERENCE_MHZ, CENTER_DISTANCE, toDbm(POWERS[state.powerIndex])));
+    const power = powerText(POWERS[state.powerIndex]);
+    $("power").value = String(state.powerIndex);
+    $("power").setAttribute("aria-valuetext", power);
+    $("rx").value = String(rx);
+    $("rx").setAttribute("aria-valuetext", db(rx) + " dBm");
+    text("power-value", power);
+    text("rx-value", db(rx) + " dBm");
+    text("rx-mode", t(manual ? "rxManual" : "rxAuto"));
+    $("rx-auto").hidden = !manual;
+    for (const button of document.querySelectorAll("[data-order]")) {
+      button.setAttribute("aria-pressed", String(state.orders.has(Number(button.dataset.order))));
+    }
+    text("view-range", state.view.join("–") + " MHz");
+    const unlocked = BANDS.filter(band => state.unlocked.has(band.id)).map(band => band.id);
+    text("pool-status", unlocked.length ? t("poolState", { bands: unlocked.join(", "), n: channelPool(state.unlocked).length }) : "");
+  }
+
+  function renderFleet() {
+    const fleet = $("fleet-grid");
+    const prevFocus = fleet.contains(document.activeElement) ? document.activeElement.dataset.carrier : null;
+    const carriers = current.full.carriers;
+    fleet.classList.toggle("dense", carriers.length > 8);
+    fleet.innerHTML = carriers.length ? carriers.map(carrier => {
+      const { channel, grade, slot, limit } = carrier;
+      const value = carrier[limit];
+      const auto = current.settings.rxOverride === null;
+      return '<button type="button" class="carrier" data-carrier="' + channel.id + '" aria-pressed="' + (channel.id === state.focus) +
+        '"><span class="carrier-head"><span><strong>' + channel.id + '</strong><small class="slot">#' + slot +
+        '</small></span><span class="grade ' + grade + '">' + escapeHtml(t(grade)) +
+        '</span></span><span class="carrier-level"><span class="data">' + channel.f + ' MHz · ' + db(carrier.rx, 1) +
+        ' dBm</span><small>' + (auto ? carrier.distance.toFixed(1) + " m" : escapeHtml(t("rxManual"))) +
+        '</small></span><small>' + escapeHtml(t(limit)) + ' ' + db(value) + ' dB</small></button>';
+    }).join("") : '<p class="empty">' + escapeHtml(t("noAir")) + '</p>';
+    if (prevFocus) fleet.querySelector('[data-carrier="' + prevFocus + '"]')?.focus({ preventScroll: true });
+  }
+
+  function renderReport() {
+    const { rows } = current;
+    const count = rows.length;
+    const visible = state.reportExpanded ? rows : rows.slice(0, REPORT_LIMIT);
+    text("report-count", t("rows", { n: count }));
+    $("report-rows").innerHTML = visible.length ? visible.map(row => {
+      if (row.kind === "adjacent") {
+        const detail = row.delta === 0 ? t("coincident", { f: row.target.f }) : t("adjacent", { delta: db(row.delta, 1) });
+        return '<div class="report-row' + (!row.delta ? ' direct' : '') + '"><span class="formula">' + row.target.id +
+          ' / ' + row.neighbor.id + '</span><span class="detail">' + escapeHtml(detail) + '</span></div>';
+      }
+      const product = row.product.lead;
+      const formula = productFormula(product) + ' → ' + row.product.f + ' MHz';
+      const detail = t("hitDetail", { ch: row.target.id, delta: db(row.delta, 1), order: product.order, level: db(toDbm(row.product.mw), 1) });
+      const merged = row.product.products.length > 1 ? ' · ' + t("merged", { n: row.product.products.length }) : '';
+      return '<div class="report-row' + (row.delta <= 2 ? ' direct' : '') + '"><span class="formula">' + formula +
+        '</span><span class="detail">' + escapeHtml(detail + merged) + '</span></div>';
+    }).join("") : '<p class="empty report-empty"><i aria-hidden="true"></i>' +
+      escapeHtml(t(current.ids.size ? "noConflict" : "noAir")) + '</p>';
+    $("report-toggle").hidden = count <= REPORT_LIMIT;
+    $("report-toggle").setAttribute("aria-expanded", String(state.reportExpanded));
+    text("report-toggle", state.reportExpanded ? t("collapse") : t("more", { n: count - REPORT_LIMIT }));
+    $("report-nav").hidden = !state.reportExpanded || count <= 50;
+  }
+
+  function productFormula(product) {
+    return product.m + "×" + product.a.id + " − " + (product.n > 1 ? product.n + "×" : "") + product.b.id;
+  }
+
+  function renderFocusProducts() {
+    $("focus-products").hidden = !current.scoped;
+    if (!current.scoped) return;
+    const orders = new Map(ORDERS.map(({ order }) => [order, []]));
+    for (const group of current.scoped.groups) {
+      const byOrder = new Map();
+      for (const product of group.products) {
+        const row = byOrder.get(product.order) ?? { lead: product, mw: 0, count: 0 };
+        row.mw += product.mw;
+        row.count++;
+        if (product.level > row.lead.level) row.lead = product;
+        byOrder.set(product.order, row);
+      }
+      for (const [order, row] of byOrder) orders.get(order).push(row);
+    }
+    const columns = [];
+    for (const [order, rows] of orders) {
+      if (!rows.length) continue;
+      const items = rows.map(({ lead, mw, count }) => {
+        const sameCenter = CHANNELS.filter(channel => channel.f === lead.f).map(channel => channel.id);
+        const detail = [productFormula(lead)];
+        if (sameCenter.length) detail.push(t("onCenter", { ch: sameCenter.join(", ") }));
+        if (count > 1) detail.push(t("merged", { n: count }));
+        const levels = [db(toDbm(mw), 1) + " dBm"];
+        if (mw <= toMw(PLOT_FLOOR) * 2) levels.push(t("belowTrace"));
+        if (lead.f < state.view[0] || lead.f > state.view[1]) levels.push(t("offPlot"));
+        return '<li><span class="product-frequency data">' + lead.f + ' MHz</span><span class="product-detail">' +
+          escapeHtml(detail.join(" · ")) + '</span><span class="product-level">' + escapeHtml(levels.join(" · ")) + '</span></li>';
+      }).join("");
+      columns.push('<div class="product-order" data-im="' + order + '"><strong>IM' + order + '</strong><ul>' + items + '</ul></div>');
+    }
+    $("product-grid").innerHTML = columns.join("") || '<p class="empty">' + escapeHtml(t("noProduct")) + '</p>';
+  }
+
+  function renderFocus() {
+    const focused = !!state.focus;
+    $("chart-focus").hidden = !focused;
+    $("report-focus").hidden = !focused;
+    text("focus-label", focused ? t("focus", { ch: state.focus }) : "");
+    text("report-focus-label", focused ? t("focus", { ch: state.focus }) : "");
+    renderFocusProducts();
+    renderFleet();
+    renderReport();
+    drawCurrent();
+  }
+
+  function renderWarning() {
+    $("warning").hidden = !state.warning;
+    text("warning-count", t("warningCount", { n: state.active.size }));
+    if (confirmDialog.open) text("confirm-title", t("confirmTitle", { n: state.active.size + 1 }));
+    if (allDialog.open) text("all-title", t("allTitle", { n: CHANNELS.length }));
+  }
+
+  function renderSimulation() {
+    paintSummary();
+    paintControls();
+    renderFocus();
+    renderWarning();
+    for (const channel of CHANNELS) paintChannel(channel);
+  }
+
+  function selectFocus(id) {
+    const focus = id && state.active.has(id) && state.focus !== id ? id : null;
+    if (focus === state.focus) return;
+    state.focus = focus;
+    if (!current || current.version !== generation) return;
+    updateScope();
+    renderFocus();
+  }
+
+  function enableChannel(id) {
+    if (state.active.has(id)) return;
+    const channel = BY_ID.get(id);
+    state.active.add(id);
+    if (channel.band.channels.some(item => !BASE_POOL.has(item.id))) state.unlocked.add(channel.band.id);
+    const count = state.active.size;
+    state.warning = count >= 9 && count <= 16;
+    if (count === 20) {
+      state.active = new Set(CHANNELS.map(item => item.id));
+      text("all-title", t("allTitle", { n: state.active.size }));
+      allDialog.showModal();
+    }
+    scheduleAnalysis();
+  }
+
+  function toggleChannel(id) {
+    if (state.active.has(id)) {
+      state.active.delete(id);
+      if (state.focus === id) state.focus = null;
+      if (state.active.size < 9) state.warning = false;
+      scheduleAnalysis();
+      return;
+    }
+    if (state.active.size >= 16) {
+      pendingChannel = id;
+      state.warning = false;
+      renderWarning();
+      text("confirm-title", t("confirmTitle", { n: state.active.size + 1 }));
+      confirmDialog.showModal();
+    } else {
+      enableChannel(id);
+    }
+  }
+
+  function cancelAdd() {
+    pendingChannel = null;
+    if (confirmDialog.open) confirmDialog.close();
+  }
+
+  function applyRecommendation(n) {
+    const count = clamp(n, 2, 8);
+    const pick = recommendChannels(channelPool(state.unlocked), count);
+    if (pick.length !== count) return;
+    state.active = new Set(pick.map(channel => channel.id));
+    state.warning = false;
+    scheduleAnalysis();
+  }
+
+  function glideReport(toBottom) {
+    cancelAnimationFrame(scrollAnimation);
+    const report = $("conflicts");
+    const start = window.scrollY;
+    const bounds = report.getBoundingClientRect();
+    const anchor = toBottom ? bounds.bottom + start - window.innerHeight + 17 : bounds.top + start - 12;
+    const end = clamp(anchor, 0, document.documentElement.scrollHeight - window.innerHeight);
+    const distance = end - start;
+    if (reducedMotion?.matches || Math.abs(distance) < 3) {
+      window.scrollTo(0, end);
+      return;
+    }
+    const duration = clamp(Math.abs(distance) * 0.6, 420, 950);
+    const since = performance.now();
+    const ease = x => x < 0.5 ? 4 * x * x * x : 1 - (-2 * x + 2) ** 3 / 2;
+    function step(now) {
+      const progress = clamp((now - since) / duration, 0, 1);
+      window.scrollTo(0, start + distance * ease(progress));
+      if (progress < 1) scrollAnimation = requestAnimationFrame(step);
+    }
+    scrollAnimation = requestAnimationFrame(step);
+  }
+
+  defaults();
+  mountChannels();
+  for (let count = 2; count <= 8; count++) {
+    const button = document.createElement("button");
+    button.type = "button";
+    button.className = "btn";
+    button.dataset.count = String(count);
+    $("presets").append(button);
+  }
+  for (const kind of ["language", "theme", "accent"]) {
+    const trigger = $(kind + "-button");
+    const menu = $(kind + "-menu");
+    trigger.addEventListener("click", () => showPicker(openPicker === kind ? null : kind));
+    trigger.addEventListener("keydown", event => {
+      if (event.key !== "ArrowDown") return;
+      event.preventDefault();
+      showPicker(kind, true);
+    });
+    menu.addEventListener("click", event => {
+      const option = event.target.closest("button[data-value]");
+      if (!option) return;
+      state[kind] = option.dataset.value;
+      writePreference(kind, state[kind]);
+      showPicker(null);
+      if (kind === "language") renderLanguage();
+      else {
+        renderPickers();
+        setAppearance();
+      }
+      trigger.focus({ preventScroll: true });
+    });
+    menu.addEventListener("keydown", event => {
+      if (!["ArrowUp", "ArrowDown", "Home", "End"].includes(event.key)) return;
+      event.preventDefault();
+      const items = Array.from(menu.querySelectorAll("button"));
+      const index = items.indexOf(document.activeElement);
+      const next = event.key === "Home" ? 0 : event.key === "End" ? items.length - 1 :
+        (index + (event.key === "ArrowDown" ? 1 : -1) + items.length) % items.length;
+      items[next]?.focus();
+    });
+  }
+  document.addEventListener("click", event => {
+    if (openPicker && !$("preferences").contains(event.target)) showPicker(null);
+    if (event.target.closest("[data-clear-focus]")) selectFocus(null);
+  });
+  document.addEventListener("focusin", event => {
+    if (openPicker && !$("preferences").contains(event.target)) showPicker(null);
+  });
+  document.addEventListener("keydown", event => {
+    if (event.key !== "Escape") return;
+    if (openPicker) {
+      const picker = openPicker;
+      showPicker(null);
+      $(picker + "-button").focus();
+    } else if (!confirmDialog.open && !allDialog.open && state.focus) {
+      selectFocus(null);
+    }
+  });
+  function followSystemTheme() {
+    if (state.theme === "system") setAppearance();
+  }
+  if (darkPreference?.addEventListener) darkPreference.addEventListener("change", followSystemTheme);
+  else darkPreference?.addListener?.(followSystemTheme);
+  window.addEventListener("resize", drawCurrent);
+  if (window.ResizeObserver) new ResizeObserver(drawCurrent).observe($("chart-wrap"));
+
+  $("power").addEventListener("input", event => {
+    state.powerIndex = Number(event.target.value);
+    state.rxOverride = null;
+    scheduleAnalysis();
+  });
+  $("rx").addEventListener("input", event => {
+    state.rxOverride = Number(event.target.value);
+    scheduleAnalysis();
+  });
+  $("rx-auto").addEventListener("click", () => {
+    state.rxOverride = null;
+    $("rx").focus();
+    scheduleAnalysis();
+  });
+  $("model-link").addEventListener("click", () => { $("model-notes").open = true; });
+  $("channel-table").addEventListener("click", event => {
+    const channel = event.target.closest("button[data-ch]");
+    if (channel) toggleChannel(channel.dataset.ch);
+  });
+  for (const button of document.querySelectorAll("[data-order]")) {
+    button.addEventListener("click", () => {
+      const order = Number(button.dataset.order);
+      if (state.orders.has(order)) state.orders.delete(order);
+      else state.orders.add(order);
+      scheduleAnalysis();
+    });
+  }
+  $("fleet-grid").addEventListener("click", event => {
+    const carrier = event.target.closest("button[data-carrier]");
+    if (carrier) selectFocus(carrier.dataset.carrier);
+  });
+  chartCanvas.addEventListener("click", event => selectFocus(chartTargetAt(event)));
+  chartCanvas.addEventListener("pointermove", event => chartCanvas.classList.toggle("can-focus", !!chartTargetAt(event)));
+  $("presets").addEventListener("click", event => {
+    const preset = event.target.closest("button[data-count]");
+    if (preset) applyRecommendation(Number(preset.dataset.count));
+  });
+  $("auto").addEventListener("click", () => applyRecommendation(state.active.size || 4));
+
+  $("warning-ok").addEventListener("click", () => {
+    state.warning = false;
+    renderWarning();
+  });
+  $("cancel-add").addEventListener("click", cancelAdd);
+  confirmDialog.addEventListener("cancel", () => { pendingChannel = null; });
+  confirmDialog.addEventListener("click", event => {
+    if (event.target === confirmDialog) cancelAdd();
+  });
+  $("accept-add").addEventListener("click", () => {
+    const id = pendingChannel;
+    cancelAdd();
+    if (id) enableChannel(id);
+  });
+  $("all-ok").addEventListener("click", () => allDialog.close());
+  $("reset").addEventListener("click", () => {
+    cancelAnimationFrame(scrollAnimation);
+    cancelAdd();
+    if (allDialog.open) allDialog.close();
+    defaults();
+    scheduleAnalysis();
+  });
+  $("report-toggle").addEventListener("click", () => {
+    state.reportExpanded = !state.reportExpanded;
+    renderReport();
+    if (!state.reportExpanded) glideReport(false);
+  });
+  $("report-top").addEventListener("click", () => glideReport(false));
+  $("report-bottom").addEventListener("click", () => glideReport(true));
+  $("report-collapse").addEventListener("click", () => {
+    state.reportExpanded = false;
+    renderReport();
+    glideReport(false);
+  });
+  for (const event of ["wheel", "touchstart"]) {
+    window.addEventListener(event, () => cancelAnimationFrame(scrollAnimation), { passive: true });
+  }
+
+  renderLanguage();
+  runAnalysis();
+  })();
+  </script>
+</body>
+</html>
